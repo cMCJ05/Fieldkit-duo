@@ -82,6 +82,64 @@
     [10000, 'Blue sky skylight'], [12000, ''], [15000, 'Deep blue sky']
   ];
 
+  // ---------- Fixtures ----------
+  // Published photometrics: lux on axis at each throw (metres). Intensity in candela is
+  // worked out from those (lux x distance squared, averaged), so any distance can be estimated.
+  FK.FIXTURES = [
+    { id: 'm40', name: 'ARRI M40', kind: '4 kW HMI, open face (MAX reflector)', cct: 5600, rated: 7,
+      src: 'ARRI M-Series M40 data sheet',
+      modes: [
+        { n: 'Spot', deg: 18, lux: [[7, 40300], [10, 19700], [15, 8750]], dia: [2.2, 3.1, 4.7] },
+        { n: 'Medium', deg: 30, lux: [[7, 13500], [10, 6500], [15, 2900]], dia: [3.6, 5.2, 7.8] },
+        { n: 'Flood', deg: 52, lux: [[7, 5000], [10, 2450], [15, 1075]], dia: [6.1, 8.8, 13.2] }
+      ] }
+  ];
+  FK.candela = function (mode) {
+    var t = 0; mode.lux.forEach(function (p) { t += p[1] * p[0] * p[0]; }); return t / mode.lux.length;
+  };
+  // Lux on axis at dM metres, and beam diameter at that throw (scaled from the published
+  // diameters when there are any, otherwise from the beam angle).
+  FK.throwAt = function (fix, mi, dM) {
+    var m = fix.modes[mi], k = 0;
+    if (m.dia) { m.dia.forEach(function (v, i) { k += v / m.lux[i][0]; }); k /= m.dia.length; }
+    else k = 2 * Math.tan(m.deg * Math.PI / 360);
+    return { lux: FK.candela(m) / (dM * dM), beamM: dM * k };
+  };
+
+  // ---------- Gels, ND and diffusion for the stack ----------
+  // t = LEE published transmission Y% (Source C, 6774 K, close to an HMI). ms = mired shift,
+  // cc = green (+) / magenta (-) in CC units. approx: LEE prints only ">85".
+  FK.FILTERS = [
+    { id: '204', g: 'CTO', n: 'Full CTO', t: 55.4, ms: 159 }, { id: '285', g: 'CTO', n: '3/4 CTO', t: 61.3, ms: 124 },
+    { id: '205', g: 'CTO', n: '1/2 CTO', t: 70.8, ms: 109 }, { id: '206', g: 'CTO', n: '1/4 CTO', t: 79.1, ms: 64 },
+    { id: '223', g: 'CTO', n: '1/8 CTO', t: 85.2, ms: 26 },
+    { id: '201', g: 'CTB', n: 'Full CTB', t: 34.0, ms: -137 }, { id: '281', g: 'CTB', n: '3/4 CTB', t: 45.5, ms: -112 },
+    { id: '202', g: 'CTB', n: '1/2 CTB', t: 54.9, ms: -78 }, { id: '203', g: 'CTB', n: '1/4 CTB', t: 69.2, ms: -35 },
+    { id: '218', g: 'CTB', n: '1/8 CTB', t: 81.3, ms: -18 },
+    { id: '441', g: 'CT Straw', n: 'Full CTS', t: 57.3, ms: 160 }, { id: '442', g: 'CT Straw', n: '1/2 CTS', t: 71.2, ms: 81 },
+    { id: '443', g: 'CT Straw', n: '1/4 CTS', t: 79.8, ms: 42 }, { id: '444', g: 'CT Straw', n: '1/8 CTS', t: 83.1, ms: 20 },
+    { id: '244', g: 'Plus Green', n: 'Full Plus Green', t: 74.2, cc: 30 }, { id: '245', g: 'Plus Green', n: '1/2 Plus Green', t: 81.7, cc: 15 },
+    { id: '246', g: 'Plus Green', n: '1/4 Plus Green', t: 84.6, cc: 7.5 }, { id: '278', g: 'Plus Green', n: '1/8 Plus Green', t: 87.7, cc: 3.75 },
+    { id: '247', g: 'Minus Green', n: 'Full Minus Green', t: 57.8, cc: -30 }, { id: '248', g: 'Minus Green', n: '1/2 Minus Green', t: 72.0, cc: -15 },
+    { id: '249', g: 'Minus Green', n: '1/4 Minus Green', t: 82.4, cc: -7.5 }, { id: '279', g: 'Minus Green', n: '1/8 Minus Green', t: 86.5, cc: -3.75 },
+    { id: '209', g: 'ND', n: '.3 ND', t: 51.2 }, { id: '210', g: 'ND', n: '.6 ND', t: 23.5 }, { id: '211', g: 'ND', n: '.9 ND', t: 13.7 },
+    { id: '216', g: 'Diffusion', n: 'Full White (216)', t: 36 }, { id: '400', g: 'Diffusion', n: 'LEELux (400)', t: 36 },
+    { id: '416', g: 'Diffusion', n: '3/4 White (416)', t: 50 }, { id: '250', g: 'Diffusion', n: '1/2 White (250)', t: 60 },
+    { id: '450', g: 'Diffusion', n: '3/8 White (450)', t: 63 }, { id: '410', g: 'Diffusion', n: 'Opal Frost (410)', t: 71 },
+    { id: '251', g: 'Diffusion', n: '1/4 White (251)', t: 80 }, { id: '252', g: 'Diffusion', n: '1/8 White (252)', t: 87, approx: 1 },
+    { id: '253', g: 'Diffusion', n: 'Hampshire Frost (253)', t: 88, approx: 1 }, { id: '452', g: 'Diffusion', n: '1/16 White (452)', t: 90, approx: 1 }
+  ];
+  FK.filter = function (id) { for (var i = 0; i < FK.FILTERS.length; i++) if (FK.FILTERS[i].id === id) return FK.FILTERS[i]; return null; };
+  // Combine a stack: transmissions multiply, mired and CC shifts add.
+  FK.stackTotals = function (ids) {
+    var T = 1, ms = 0, cc = 0, approx = false, items = [];
+    ids.forEach(function (id) {
+      var f = FK.filter(id); if (!f) return;
+      T *= f.t / 100; ms += f.ms || 0; cc += f.cc || 0; if (f.approx) approx = true; items.push(f);
+    });
+    return { items: items, T: T, stops: items.length ? Math.log(1 / T) / Math.LN2 : 0, ms: ms, cc: cc, approx: approx };
+  };
+
   // Light tools
   FK.stops = function (ratio) { return Math.log(ratio) / Math.LN2; };
   FK.invSquare = function (d1, d2) { var r = (d1 * d1) / (d2 * d2); return { ratio: r, stops: FK.stops(r) }; };

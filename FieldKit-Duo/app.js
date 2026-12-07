@@ -218,8 +218,27 @@
   }
 
   // ---------- LIGHT TAB ----------
+  function throwCard() {
+    var fi = S.m.t_f || FK.FIXTURES[0].id, u = S.m.t_u || 'ft', groups = [];
+    FK.FILTERS.forEach(function (f) { if (groups.indexOf(f.g) < 0) groups.push(f.g); });
+    return '<div class="card" id="t_card"><h2>Fixture throw</h2><p class="h">Pick a light, its beam and the distance to the subject. Then stack gels and diffusion to see what you lose and how the colour moves.</p>' +
+      '<label class="f"><span>Fixture</span><div class="inp"><select id="t_f">' + FK.FIXTURES.map(function (x) {
+        return '<option value="' + x.id + '"' + (x.id === fi ? ' selected' : '') + '>' + esc(x.name) + '</option>';
+      }).join('') + '</select><em>▾</em></div><small id="t_kind"></small></label>' +
+      '<div class="chips" id="t_beams"></div>' +
+      '<div class="row">' + nf('t_d', 'Distance to subject', u === 'm' ? 10 : 33, '') +
+      '<label class="f"><span>Units</span><div class="inp"><select id="t_u"><option value="ft"' + (u === 'ft' ? ' selected' : '') + '>Feet</option><option value="m"' + (u === 'm' ? ' selected' : '') + '>Metres</option></select><em>▾</em></div></label></div>' +
+      '<div class="out" id="t_out"></div>' +
+      '<label class="f" style="margin-top:12px"><span>Add a gel, ND or diffusion</span><div class="inp"><select id="t_add"><option value="">Choose…</option>' +
+      groups.map(function (g) {
+        return '<optgroup label="' + g + '">' + FK.FILTERS.filter(function (f) { return f.g === g; }).map(function (f) {
+          return '<option value="' + f.id + '">' + esc(f.n) + '</option>';
+        }).join('') + '</optgroup>';
+      }).join('') + '</select><em>▾</em></div></label>' +
+      '<div id="t_stack"></div></div>';
+  }
   function viewLight() {
-    var h = '', left;
+    var h = throwCard(), left;
     h += '<div class="card"><h2>Move a light</h2><p class="h">Inverse-square law, for sources that are small compared with their distance.</p><div class="row">' +
       nf('g_d1', 'Distance now', 6, '') + nf('g_d2', 'New distance', 12, '') + '</div>' + nf('g_lux', 'Reading now (optional)', '', 'lux') + '<div class="out" id="g_out"></div></div>';
     h += '<div class="card"><h2>Lux ↔ foot-candles</h2><p class="h">Type in either box.</p><div class="row">' + nf('h_lux', 'Lux', 1000, 'lx') + nf('h_fc', 'Foot-candles', 92.9, 'fc') + '</div></div>';
@@ -233,7 +252,60 @@
       }).join('') + '</table></div>';
     return { sub: 'light maths', left: left, right: h };
   }
+  function calcThrow(src) {
+    if (!$('t_card')) return;
+    var fix = null, i;
+    for (i = 0; i < FK.FIXTURES.length; i++) if (FK.FIXTURES[i].id === $('t_f').value) fix = FK.FIXTURES[i];
+    fix = fix || FK.FIXTURES[0]; S.m.t_f = fix.id;
+    var stack = Array.isArray(S.m.t_stack) ? S.m.t_stack : (S.m.t_stack = []);
+    if (src === 't_add' && $('t_add').value) { stack.push($('t_add').value); $('t_add').value = ''; }
+    var u = $('t_u').value === 'm' ? 'm' : 'ft';
+    if (src === 't_u' && S.m.t_u && S.m.t_u !== u) { // convert the distance when switching units
+      var dv = num($('t_d').value);
+      if (dv > 0) $('t_d').value = +(u === 'm' ? dv * 0.3048 : dv / 0.3048).toFixed(1);
+    }
+    S.m.t_u = u;
+    var mi = +S.m.t_b; if (!(mi >= 0 && mi < fix.modes.length)) mi = 0; S.m.t_b = mi;
+    $('t_kind').textContent = fix.kind + ', ' + fmtK(fix.cct) + ' K';
+    $('t_beams').innerHTML = fix.modes.map(function (m, j) {
+      return '<button class="chip' + (j === mi ? ' on' : '') + '" data-beam="' + j + '">' + m.n + ' ' + m.deg + '°</button>';
+    }).join('');
+    var d = gv('t_d'), dM = u === 'm' ? d : d * 0.3048, unit = u === 'm' ? 'm' : 'ft';
+    var tot = FK.stackTotals(stack);
+    if (!(d > 0)) { $('t_out').innerHTML = '<div class="lbl">Enter a distance</div>'; }
+    else {
+      var r = FK.throwAt(fix, mi, dM), beam = u === 'm' ? r.beamM : r.beamM / 0.3048;
+      var lx = r.lux * tot.T, k = FK.applyShift(fix.cct, tot.ms);
+      var t = '<div class="lbl">' + (tot.items.length ? 'At the subject, through the stack' : 'At the subject') + '</div>' +
+        '<div class="big">' + fmtK(lx) + '<i>lux</i></div>' +
+        '<div class="note">' + fmtK(lx / FK.FC) + ' fc · beam about ' + beam.toFixed(1) + ' ' + unit + ' across' +
+        (tot.items.length ? ' · bare head ' + fmtK(r.lux) + ' lux' : '') + '</div>';
+      if (tot.items.length) {
+        t += '<div class="note">Light loss <b class="bad">' + sgn(-tot.stops, 2) + ' stops</b> (' + (tot.T * 100).toFixed(tot.T < 0.1 ? 1 : 0) + '% gets through). ' +
+          'Colour ' + (k ? sw(k) + fmtK(fix.cct) + ' K → <b>' + fmtK(k) + ' K</b>' : '<b class="bad">out of range</b>') + (tot.ms ? ' (' + sgn(tot.ms) + ' mired)' : ', unchanged') + '.' +
+          (Math.abs(tot.cc) >= 0.01 ? ' Tint <span class="' + (tot.cc > 0 ? 'ok' : 'mag') + '">' + (+Math.abs(tot.cc).toFixed(2)) + ' CC ' + (tot.cc > 0 ? 'green' : 'magenta') + '</span>.' : '') + '</div>';
+      }
+      if (dM < fix.rated) t += '<div class="note">ARRI rates this light from ' + fix.rated + ' m (' + Math.round(fix.rated / 0.3048) + ' ft). Closer than that, treat the number as a rough guide.</div>';
+      $('t_out').innerHTML = t;
+    }
+    if (!tot.items.length) $('t_stack').innerHTML = '<div class="empty">No gels or diffusion on the light.</div>';
+    else {
+      var shift = function (f) {
+        return f.ms ? '<span class="' + (f.ms > 0 ? 'warm' : 'cool') + '">' + sgn(f.ms) + '</span>' : f.cc ? '<span class="' + (f.cc > 0 ? 'ok' : 'mag') + '">' + (f.cc > 0 ? '+' : '−') + (+Math.abs(f.cc).toFixed(2)) + ' CC</span>' : '<span class="sub">—</span>';
+      };
+      $('t_stack').innerHTML = '<table class="stack"><tr><th>On the light</th><th class="r">Light</th><th class="r">Stops</th><th class="r">Shift</th></tr>' +
+        tot.items.map(function (f, j) {
+          return '<tr><td><span class="nm"><button class="rm" data-rm="' + j + '" aria-label="Remove ' + esc(f.n) + '">×</button>' + esc(f.n) + '</span></td><td class="r">' + (f.approx ? '≈' : '') + f.t + '%</td><td class="r">' + sgn(-Math.log(100 / f.t) / Math.LN2, 2) + '</td><td class="r">' + shift(f) + '</td></tr>';
+        }).join('') +
+        '<tr class="key"><td>Total</td><td class="r">' + (tot.approx ? '≈' : '') + (tot.T * 100).toFixed(tot.T < 0.1 ? 1 : 0) + '%</td><td class="r">' + sgn(-tot.stops, 2) + '</td><td class="r">' +
+        (tot.ms ? '<span class="' + (tot.ms > 0 ? 'warm' : 'cool') + '">' + sgn(tot.ms) + '</span>' : '') + (tot.ms && tot.cc ? '<br>' : '') +
+        (tot.cc ? '<span class="' + (tot.cc > 0 ? 'ok' : 'mag') + '">' + (tot.cc > 0 ? '+' : '−') + (+Math.abs(tot.cc).toFixed(2)) + ' CC</span>' : '') + (!tot.ms && !tot.cc ? '—' : '') + '</td></tr></table>' +
+        '<div class="chips"><button class="chip" data-tclear="1">Clear the stack</button></div>' +
+        '<p class="fine">Light % is LEE’s rated transmission. Shift is in mired (orange warmer, blue cooler) or CC (green, magenta). Diffusion also spreads the beam, so a meter at the subject can read a little lower. CT Straw adds a yellow bias that Kelvin alone doesn’t show.</p>';
+    }
+  }
   function calcLight(src) {
+    calcThrow(src);
     if (!$('g_d1')) return;
     var d1 = gv('g_d1'), d2 = gv('g_d2'), lx = gv('g_lux');
     if (d1 > 0 && d2 > 0) {
@@ -508,6 +580,11 @@
     if (!e.target.id) return;
     if (S.tab === 'mired') calcMired(e.target.id); else if (S.tab === 'light') calcLight(e.target.id);
   });
+  // Some iPhone pickers only send "change" for drop-downs; handling twice is harmless.
+  document.addEventListener('change', function (e) {
+    var id = e.target.id;
+    if (S.tab === 'light' && (id === 't_f' || id === 't_u' || id === 't_add')) calcLight(id);
+  });
   document.addEventListener('click', function (e) {
     var t = e.target, el;
     if (t.id === 'sheet') return closeSheet();
@@ -516,6 +593,9 @@
       if (el.getAttribute('data-tab')) { if (S.tab === el.getAttribute('data-tab')) return; S.tab = el.getAttribute('data-tab'); save(); render(); window.scrollTo(0, 0); return; }
       if (el.getAttribute('data-act')) return act(el.getAttribute('data-act'), el.getAttribute('data-id'));
       if (el.getAttribute('data-quiz')) return quizPick(parseFloat(el.getAttribute('data-quiz')));
+      if (el.hasAttribute('data-beam')) { S.m.t_b = +el.getAttribute('data-beam'); calcLight('t_b'); return; }
+      if (el.hasAttribute('data-rm')) { (S.m.t_stack || []).splice(+el.getAttribute('data-rm'), 1); calcLight('t_rm'); return; }
+      if (el.hasAttribute('data-tclear')) { S.m.t_stack = []; calcLight('t_rm'); return; }
       if (el.hasAttribute('data-ms') || el.hasAttribute('data-cc') || el.hasAttribute('data-clear')) {
         if (el.hasAttribute('data-clear')) { $('d_s').value = 0; $('d_g').value = 0; }
         else if (el.hasAttribute('data-ms')) $('d_s').value = (num($('d_s').value) || 0) + parseFloat(el.getAttribute('data-ms'));

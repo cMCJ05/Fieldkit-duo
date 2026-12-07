@@ -234,7 +234,7 @@
           return '<option value="' + f.id + '">' + esc(f.n) + '</option>';
         }).join('') + '</optgroup>';
       }).join('') + '</select><em>▾</em></div></label>' +
-      '<div id="t_stack"></div></div>';
+      '<div id="t_stack"></div><div class="soft" id="t_soft"></div></div>';
   }
   function viewLight() {
     var h = throwCard(), left;
@@ -353,8 +353,23 @@
         '<p class="fine">Light % is LEE’s rated transmission. Shift is in mired (orange warmer, blue cooler) or CC (green, magenta). Diffusion also spreads the beam, so a meter at the subject can read a little lower. CT Straw adds a yellow bias that Kelvin alone doesn’t show.</p>';
     }
   }
+  // Softness meter: hard (no diffusion) on the left, softest on the right.
+  function softMeter(stack) {
+    var v = FK.softness(stack), diffs = FK.FILTERS.filter(function (f) { return f.soft; }), near = null;
+    diffs.forEach(function (f) { if (!near || Math.abs(f.soft - v) < Math.abs(near.soft - v)) near = f; });
+    var word = v === 0 ? 'Hard' : v < 20 ? 'Barely softened' : v < 45 ? 'Lightly soft' : v < 70 ? 'Medium soft' : v < 85 ? 'Soft' : v < 95 ? 'Very soft' : 'Softest';
+    var count = stack.filter(function (id) { var f = FK.filter(id); return f && f.soft; }).length;
+    return '<div class="sec"><h3 class="st">Softness</h3><b class="sv">' + word + '</b></div>' +
+      '<div class="track" role="meter" aria-label="Softness from the stack" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + v + '" aria-valuetext="' + word + '">' +
+      '<div class="fill" style="width:' + v + '%"></div><div class="thumb" style="left:' + v + '%"></div></div>' +
+      '<div class="ends"><span>Hard · no diffusion</span><span>Softest</span></div>' +
+      '<p class="fine">' + (v === 0 ? 'Nothing on the light softens it; colour gels, ND and the Heat Shield don’t diffuse.' :
+        (count > 1 ? 'Stacked diffusion, about as soft as ' : 'About as soft as ') + esc(near.n) + (count > 1 ? ' on its own' : '') + '.') +
+      ' Ranked from LEE’s own strength descriptions, so it compares diffusions rather than measuring them. How soft the light looks also depends on the frame size and how close it is to the subject.</p>';
+  }
   function calcLight(src) {
     calcThrow(src);
+    if ($('t_soft')) $('t_soft').innerHTML = softMeter(Array.isArray(S.m.t_stack) ? S.m.t_stack : []);
     if (!$('g_d1')) return;
     var d1 = gv('g_d1'), d2 = gv('g_d2'), lx = gv('g_lux');
     if (d1 > 0 && d2 > 0) {

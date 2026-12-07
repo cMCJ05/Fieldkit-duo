@@ -349,14 +349,22 @@
     { id: '247', g: 'Minus Green', n: 'Full Minus Green', t: 57.8, cc: -30 }, { id: '248', g: 'Minus Green', n: '1/2 Minus Green', t: 72.0, cc: -15 },
     { id: '249', g: 'Minus Green', n: '1/4 Minus Green', t: 82.4, cc: -7.5 }, { id: '279', g: 'Minus Green', n: '1/8 Minus Green', t: 86.5, cc: -3.75 },
     { id: '209', g: 'ND', n: '.3 ND', t: 51.2 }, { id: '210', g: 'ND', n: '.6 ND', t: 23.5 }, { id: '211', g: 'ND', n: '.9 ND', t: 13.7 },
-    { id: '216', g: 'Diffusion', n: 'Full White (216)', t: 36 }, { id: '400', g: 'Diffusion', n: 'LEELux (400)', t: 36 },
-    { id: '416', g: 'Diffusion', n: '3/4 White (416)', t: 50 }, { id: '250', g: 'Diffusion', n: '1/2 White (250)', t: 60 },
-    { id: '450', g: 'Diffusion', n: '3/8 White (450)', t: 63 }, { id: '410', g: 'Diffusion', n: 'Opal Frost (410)', t: 71 },
-    { id: '251', g: 'Diffusion', n: '1/4 White (251)', t: 80 }, { id: '252', g: 'Diffusion', n: '1/8 White (252)', t: 87, approx: 1 },
-    { id: '253', g: 'Diffusion', n: 'Hampshire Frost (253)', t: 88, approx: 1 }, { id: '452', g: 'Diffusion', n: '1/16 White (452)', t: 90, approx: 1 },
+    { id: '216', g: 'Diffusion', n: 'Full White (216)', t: 36, soft: 90 }, { id: '400', g: 'Diffusion', n: 'LEELux (400)', t: 36, soft: 90 },
+    { id: '416', g: 'Diffusion', n: '3/4 White (416)', t: 50, soft: 75 }, { id: '250', g: 'Diffusion', n: '1/2 White (250)', t: 60, soft: 60 },
+    { id: '450', g: 'Diffusion', n: '3/8 White (450)', t: 63, soft: 50 }, { id: '410', g: 'Diffusion', n: 'Opal Frost (410)', t: 71, soft: 30 },
+    { id: '251', g: 'Diffusion', n: '1/4 White (251)', t: 80, soft: 38 }, { id: '252', g: 'Diffusion', n: '1/8 White (252)', t: 87, approx: 1, soft: 22 },
+    { id: '253', g: 'Diffusion', n: 'Hampshire Frost (253)', t: 88, approx: 1, soft: 15 }, { id: '452', g: 'Diffusion', n: '1/16 White (452)', t: 90, approx: 1, soft: 12 },
     // LEE 269 Heat Shield: clear film that protects gels; colour-neutral, 91% (Source C).
     { id: '269', g: 'Heat Shield', n: 'Heat Shield (269)', t: 91, shield: 1 }
   ];
+  // Softness 0-100 for the stack. Each diffusion's score follows LEE's own strength wording
+  // (strong, strong to medium, medium, medium/weak, weak, light); colour gels, ND and the
+  // heat shield are 0. Stacking: each layer softens what is left, 1 - (1 - a)(1 - b)...
+  FK.softness = function (ids) {
+    var hard = 1;
+    ids.forEach(function (id) { var f = FK.filter(id); if (f && f.soft) hard *= 1 - f.soft / 100; });
+    return Math.round((1 - hard) * 100);
+  };
   FK.filter = function (id) { for (var i = 0; i < FK.FILTERS.length; i++) if (FK.FILTERS[i].id === id) return FK.FILTERS[i]; return null; };
   // Combine a stack: transmissions multiply, mired and CC shifts add.
   FK.stackTotals = function (ids) {

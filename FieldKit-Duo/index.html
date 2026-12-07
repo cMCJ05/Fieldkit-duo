@@ -91,7 +91,13 @@ table.stack{margin-top:6px}table.stack td{font-size:14px;vertical-align:middle}t
 .pser span{flex:1}.pser i{font-style:normal;color:var(--mut);font-weight:600;font-size:13px}.pser em{font-style:normal;color:var(--mut);width:16px;text-align:center}
 .pfix{display:block;width:calc(100% - 22px);margin:0 0 6px 22px;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;color:var(--tx);font:inherit;text-align:left}
 .pfix b{display:block;font-weight:650}.pfix span{display:block;color:var(--mut);font-size:13px;margin-top:1px}.pfix.on{border-color:var(--cool)}.pfix.on b{color:var(--cool)}
-#box .btn.o{margin-top:12px}/* ---------- iPhone Duo ----------
+#box .btn.o{margin-top:12px}
+.soft{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}.soft .st{margin:0;font-size:15px}.soft .sv{font-size:14px;color:var(--cool)}
+.soft .track{position:relative;height:12px;margin:12px 11px 0;border-radius:999px;background:linear-gradient(90deg,#3a3f48,#c9d3e0)}
+.soft .fill{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:linear-gradient(90deg,rgba(108,184,255,.15),rgba(108,184,255,.55))}
+.soft .thumb{position:absolute;top:50%;width:24px;height:24px;border-radius:50%;background:#eef0f4;border:3px solid var(--cool);transform:translate(-50%,-50%);box-shadow:0 2px 8px #0008}
+.soft .ends{display:flex;justify-content:space-between;color:var(--mut);font-size:12.5px;margin-top:10px}
+@media (prefers-reduced-motion:no-preference){.soft .thumb{transition:left .25s ease}.soft .fill{transition:width .25s ease}}/* ---------- iPhone Duo ----------
    Outer display: 382 x 580 portrait, 594 x 368 landscape (standing like a tent).
    Inner display: 951 x 585 open like a book, 669 x 867 turned upright.
    Open, each half of the inner display is about the size of the outer display,

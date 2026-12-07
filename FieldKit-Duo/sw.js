@@ -2,7 +2,7 @@
 // Opens instantly from the cache (works with no signal), then quietly fetches
 // any newer files so the next launch has them. After uploading changes,
 // close and reopen the app twice to see them. Bump VERSION if you add or rename files.
-var VERSION = 'fieldkit-duo-v3';
+var VERSION = 'fieldkit-duo-v4';
 var FILES = ['./', 'index.html', 'core.js', 'app.js', 'manifest.webmanifest',
   'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 

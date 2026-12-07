@@ -127,7 +127,9 @@
     { id: '416', g: 'Diffusion', n: '3/4 White (416)', t: 50 }, { id: '250', g: 'Diffusion', n: '1/2 White (250)', t: 60 },
     { id: '450', g: 'Diffusion', n: '3/8 White (450)', t: 63 }, { id: '410', g: 'Diffusion', n: 'Opal Frost (410)', t: 71 },
     { id: '251', g: 'Diffusion', n: '1/4 White (251)', t: 80 }, { id: '252', g: 'Diffusion', n: '1/8 White (252)', t: 87, approx: 1 },
-    { id: '253', g: 'Diffusion', n: 'Hampshire Frost (253)', t: 88, approx: 1 }, { id: '452', g: 'Diffusion', n: '1/16 White (452)', t: 90, approx: 1 }
+    { id: '253', g: 'Diffusion', n: 'Hampshire Frost (253)', t: 88, approx: 1 }, { id: '452', g: 'Diffusion', n: '1/16 White (452)', t: 90, approx: 1 },
+    // LEE 269 Heat Shield: clear film that protects gels; colour-neutral, 91% (Source C).
+    { id: '269', g: 'Heat Shield', n: 'Heat Shield (269)', t: 91, shield: 1 }
   ];
   FK.filter = function (id) { for (var i = 0; i < FK.FILTERS.length; i++) if (FK.FILTERS[i].id === id) return FK.FILTERS[i]; return null; };
   // Combine a stack: transmissions multiply, mired and CC shifts add.

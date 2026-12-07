@@ -258,7 +258,12 @@
     for (i = 0; i < FK.FIXTURES.length; i++) if (FK.FIXTURES[i].id === $('t_f').value) fix = FK.FIXTURES[i];
     fix = fix || FK.FIXTURES[0]; S.m.t_f = fix.id;
     var stack = Array.isArray(S.m.t_stack) ? S.m.t_stack : (S.m.t_stack = []);
-    if (src === 't_add' && $('t_add').value) { stack.push($('t_add').value); $('t_add').value = ''; }
+    if (src === 't_add' && $('t_add').value) {
+      var add = $('t_add').value, fa = FK.filter(add);
+      // The heat shield sits nearest the lamp, so it always goes first, and only once.
+      if (fa && fa.shield) { if (stack.indexOf(add) < 0) stack.unshift(add); } else stack.push(add);
+      $('t_add').value = '';
+    }
     var u = $('t_u').value === 'm' ? 'm' : 'ft';
     if (src === 't_u' && S.m.t_u && S.m.t_u !== u) { // convert the distance when switching units
       var dv = num($('t_d').value);
@@ -301,6 +306,7 @@
         (tot.ms ? '<span class="' + (tot.ms > 0 ? 'warm' : 'cool') + '">' + sgn(tot.ms) + '</span>' : '') + (tot.ms && tot.cc ? '<br>' : '') +
         (tot.cc ? '<span class="' + (tot.cc > 0 ? 'ok' : 'mag') + '">' + (tot.cc > 0 ? '+' : '−') + (+Math.abs(tot.cc).toFixed(2)) + ' CC</span>' : '') + (!tot.ms && !tot.cc ? '—' : '') + '</td></tr></table>' +
         '<div class="chips"><button class="chip" data-tclear="1">Clear the stack</button></div>' +
+        (tot.items.some(function (f) { return f.shield; }) ? '<p class="fine">Heat Shield goes nearest the lamp, with an air gap between it and the gels.</p>' : '') +
         '<p class="fine">Light % is LEE’s rated transmission. Shift is in mired (orange warmer, blue cooler) or CC (green, magenta). Diffusion also spreads the beam, so a meter at the subject can read a little lower. CT Straw adds a yellow bias that Kelvin alone doesn’t show.</p>';
     }
   }

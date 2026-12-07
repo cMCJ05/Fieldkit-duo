@@ -34,6 +34,18 @@
     { n: 'Full CTB', s: -137 }, { n: '3/4 CTB', s: -112 }, { n: '1/2 CTB', s: -78 },
     { n: '1/4 CTB', s: -35 }, { n: '1/8 CTB', s: -18 }
   ];
+  // Lee C.T. Straw (CTS): warming with a yellow bias. Mired shifts from Lee data sheets 441-444.
+  FK.STRAW = [
+    { n: 'Full CTS', s: 160 }, { n: '1/2 CTS', s: 81 }, { n: '1/4 CTS', s: 42 }, { n: '1/8 CTS', s: 20 }
+  ];
+  // Lee Plus Green 244/245/246/278 and Minus Green 247/248/249/279, as CC camera-filter units
+  // (+ green, - magenta). Lee rates full = CC30, half = CC15, quarter = CC7.5; eighth is
+  // "very slight", taken here as half a quarter. These move tint, not colour temperature.
+  FK.GREEN = [
+    { n: 'Full', cc: 30 }, { n: '1/2', cc: 15 }, { n: '1/4', cc: 7.5 }, { n: '1/8', cc: 3.75 }
+  ];
+  // Rough Duv for a CC green value: about 0.004 Duv per eighth (Waveform Lighting measurement).
+  FK.ccToDuv = function (cc) { return cc * 0.004 / 3.75; };
   // Closest single gel or pair for a target shift. Prefers one gel when it is within 6 mired.
   FK.bestGel = function (target) {
     if (Math.abs(target) < 9) return { gels: [], sum: 0, err: -target };

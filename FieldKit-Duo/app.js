@@ -104,9 +104,22 @@
       kf('b_k', 'Kelvin', 5600) + nf('b_m', 'Mired', 178.6, 'MK⁻¹') + '</div></div>';
     h += '<div class="card"><h2>Shift between two colours</h2><p class="h">How far apart two sources are, and the gel that closes the gap.</p><div class="row">' +
       kf('c_from', 'From', 5600) + kf('c_to', 'To', 3200) + '</div><div class="out" id="c_out"></div></div>';
-    h += '<div class="card"><h2>Add a gel or shift</h2><p class="h">Tap gels to stack them, or type a shift.</p>' +
-      '<div class="row">' + kf('d_k', 'Source', 3200) + nf('d_s', 'Shift', 0, 'mired') + '</div>' +
-      '<div class="chips" id="d_chips">' + FK.GELS.map(function (g, i) { return '<button class="chip" data-gel="' + i + '">' + g.n + '</button>'; }).join('') + '<button class="chip" data-gel="-1">Clear</button></div>' +
+    var short = function (n) { return n.replace(/ (CTO|CTB|CTS)$/, ''); };
+    var gelRow = function (title, cls, list, attr) {
+      return '<div class="gset"><span class="gt ' + cls + '">' + title + '</span><div class="chips">' + list.map(function (g) {
+        var v = attr === 'cc' ? (cls === 'mag' ? -g.cc : g.cc) : g.s;
+        return '<button class="chip" data-' + attr + '="' + v + '">' + short(g.n) + '</button>';
+      }).join('') + '</div></div>';
+    };
+    h += '<div class="card"><h2>Add a gel or shift</h2><p class="h">Tap gels to stack them, or type the numbers. Green and magenta change tint, not Kelvin.</p>' +
+      kf('d_k', 'Source', 3200) +
+      '<div class="row">' + nf('d_s', 'Shift', 0, 'mired') + nf('d_g', 'Green (+) / magenta (−)', 0, 'CC') + '</div>' +
+      gelRow('CTO', 'warm', FK.GELS.filter(function (g) { return g.s > 0; }), 'ms') +
+      gelRow('CTB', 'cool', FK.GELS.filter(function (g) { return g.s < 0; }), 'ms') +
+      gelRow('CT Straw', 'warm', FK.STRAW, 'ms') +
+      gelRow('Plus Green', 'ok', FK.GREEN, 'cc') +
+      gelRow('Minus Green', 'mag', FK.GREEN, 'cc') +
+      '<div class="chips"><button class="chip" data-clear="1">Clear all</button></div>' +
       '<div class="out" id="d_out"></div></div>';
     h += '<div class="card"><h2>How will it render?</h2><p class="h">A light under a given camera white balance.</p><div class="row">' +
       kf('e_l', 'Light', 3200) + kf('e_wb', 'Camera WB', 4300) + '</div><div class="out" id="e_out"></div></div>';
@@ -121,7 +134,7 @@
         return '<tr' + (r[0] === 3200 || r[0] === 5600 ? ' class="key"' : '') + '><td>' + sw(r[0]) + fmtK(r[0]) + '</td><td class="r">' + m.toFixed(0) + '</td><td class="r d">' + (i ? d.toFixed(0) : '') + '</td><td class="d">' + esc(r[1]) + '</td></tr>';
       }).join('') + '</table></div>';
     h += '<div class="card"><h2>Gel shifts</h2><p class="h">Nominal Lee values. Real gels vary a little by maker and age.</p><table><tr><th>Gel</th><th class="r">Mired</th><th class="r">3200 K →</th><th class="r">5600 K →</th></tr>' +
-      FK.GELS.map(function (g) {
+      FK.GELS.concat(FK.STRAW).map(function (g) {
         var a = FK.applyShift(3200, g.s), b = FK.applyShift(5600, g.s);
         return '<tr><td>' + g.n + '</td><td class="r ' + (g.s > 0 ? 'warm' : 'cool') + '">' + sgn(g.s) + '</td><td class="r">' + fmtK(a) + '</td><td class="r">' + fmtK(b) + '</td></tr>';
       }).join('') + '</table></div>';
@@ -156,10 +169,12 @@
       $('c_out').innerHTML = '<div class="lbl">Shift needed</div><div class="big ' + (sh > 0 ? 'warm' : sh < 0 ? 'cool' : '') + '">' + sgn(sh, 1) + '<i>mired ' + (sh > 0 ? 'warmer' : sh < 0 ? 'cooler' : '') + '</i></div><div class="note">Gel: ' + gelText(sh) + '</div>';
     } else $('c_out').innerHTML = '';
     // D: apply
-    var dk = kv('d_k'), ds = gv('d_s');
+    var dk = kv('d_k'), ds = gv('d_s'), dg = gv('d_g');
+    if (!isFinite(dg)) dg = 0;
     if (dk && isFinite(ds)) {
       var res = FK.applyShift(dk, ds);
-      $('d_out').innerHTML = '<div class="lbl">Result</div>' + (res ? '<div class="big">' + sw(res) + fmtK(res) + '<i>K</i></div><div class="note">' + FK.mired(dk).toFixed(0) + ' ' + sgn(ds) + ' = ' + (FK.mired(dk) + ds).toFixed(0) + ' mired</div>' : '<div class="big bad">Out of range</div>');
+      var tint = Math.abs(dg) < 0.01 ? '' : '<div class="note">Tint: <span class="' + (dg > 0 ? 'ok' : 'mag') + '">' + (+Math.abs(dg).toFixed(2)) + ' CC ' + (dg > 0 ? 'green' : 'magenta') + '</span>, roughly ' + (dg > 0 ? '+' : '−') + Math.abs(FK.ccToDuv(dg)).toFixed(3) + ' Duv.</div>';
+      $('d_out').innerHTML = '<div class="lbl">Result</div>' + (res ? '<div class="big">' + sw(res) + fmtK(res) + '<i>K</i></div><div class="note">' + FK.mired(dk).toFixed(0) + ' ' + sgn(ds) + ' = ' + (FK.mired(dk) + ds).toFixed(0) + ' mired</div>' : '<div class="big bad">Out of range</div>') + tint;
     } else $('d_out').innerHTML = '';
     // E: render
     var el = kv('e_l'), ew = kv('e_wb');
@@ -501,9 +516,11 @@
       if (el.getAttribute('data-tab')) { if (S.tab === el.getAttribute('data-tab')) return; S.tab = el.getAttribute('data-tab'); save(); render(); window.scrollTo(0, 0); return; }
       if (el.getAttribute('data-act')) return act(el.getAttribute('data-act'), el.getAttribute('data-id'));
       if (el.getAttribute('data-quiz')) return quizPick(parseFloat(el.getAttribute('data-quiz')));
-      if (el.getAttribute('data-gel')) {
-        var i = parseInt(el.getAttribute('data-gel'), 10), cur = num($('d_s').value) || 0;
-        $('d_s').value = i < 0 ? 0 : cur + FK.GELS[i].s; calcMired('d_s'); return;
+      if (el.hasAttribute('data-ms') || el.hasAttribute('data-cc') || el.hasAttribute('data-clear')) {
+        if (el.hasAttribute('data-clear')) { $('d_s').value = 0; $('d_g').value = 0; }
+        else if (el.hasAttribute('data-ms')) $('d_s').value = (num($('d_s').value) || 0) + parseFloat(el.getAttribute('data-ms'));
+        else $('d_g').value = Math.round(((num($('d_g').value) || 0) + parseFloat(el.getAttribute('data-cc'))) * 100) / 100;
+        calcMired('d_s'); return;
       }
     }
   });

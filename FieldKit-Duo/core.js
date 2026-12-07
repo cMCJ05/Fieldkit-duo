@@ -83,27 +83,95 @@
   ];
 
   // ---------- Fixtures ----------
-  // Published photometrics: lux on axis at each throw (metres). Intensity in candela is
-  // worked out from those (lux x distance squared, averaged), so any distance can be estimated.
-  FK.FIXTURES = [
-    { id: 'm40', name: 'ARRI M40', kind: '4 kW HMI, open face (MAX reflector)', cct: 5600, rated: 7,
-      src: 'ARRI M-Series M40 data sheet',
-      modes: [
-        { n: 'Spot', deg: 18, lux: [[7, 40300], [10, 19700], [15, 8750]], dia: [2.2, 3.1, 4.7] },
-        { n: 'Medium', deg: 30, lux: [[7, 13500], [10, 6500], [15, 2900]], dia: [3.6, 5.2, 7.8] },
-        { n: 'Flood', deg: 52, lux: [[7, 5000], [10, 2450], [15, 1075]], dia: [6.1, 8.8, 13.2] }
-      ] }
-  ];
-  FK.candela = function (mode) {
-    var t = 0; mode.lux.forEach(function (p) { t += p[1] * p[0] * p[0]; }); return t / mode.lux.length;
+  // Each fixture lists the manufacturer's published lux on axis, by modifier ("mode"),
+  // colour temperature and distance in metres: data[K] = [[metres, lux], ...].
+  // Between published distances the fall-off follows the published numbers (log-log), so
+  // tubes and close-range reflectors that don't obey inverse-square are still right at the
+  // published points. Beyond the farthest point it falls off by inverse-square; nearer than
+  // the closest point it continues the first measured slope. Between published colour
+  // temperatures, output is blended on the mired scale; outside them, the nearest is used.
+  var D = function (dists, rows) { // rows: {K: [lux...]} -> {K: [[d, lux], ...]}
+    var out = {}, k;
+    for (k in rows) out[k] = rows[k].map(function (v, i) { return [dists[i], v]; });
+    return out;
   };
-  // Lux on axis at dM metres, and beam diameter at that throw (scaled from the published
-  // diameters when there are any, otherwise from the beam angle).
-  FK.throwAt = function (fix, mi, dM) {
-    var m = fix.modes[mi], k = 0;
-    if (m.dia) { m.dia.forEach(function (v, i) { k += v / m.lux[i][0]; }); k /= m.dia.length; }
-    else k = 2 * Math.tan(m.deg * Math.PI / 360);
-    return { lux: FK.candela(m) / (dM * dM), beamM: dM * k };
+  var A600 = [1, 2, 3, 5, 7], A3 = [1, 3, 5], A1200 = [3, 5, 7, 9], NT = [1, 2, 3];
+  FK.FIXTURES = [
+    // ARRI M40: ARRI M-Series M40 data sheet. Beam size from ARRI's published diameters.
+    { id: 'm40', brand: 'ARRI', series: 'M-Series (HMI)', name: 'M40', kind: '4 kW HMI, open face', cct: [5600, 5600], def: 5600,
+      modes: [
+        { n: 'Spot 18°', deg: 18, dia: [[7, 2.2], [10, 3.1], [15, 4.7]], data: D([7, 10, 15], { 5600: [40300, 19700, 8750] }) },
+        { n: 'Medium 30°', deg: 30, dia: [[7, 3.6], [10, 5.2], [15, 7.8]], data: D([7, 10, 15], { 5600: [13500, 6500, 2900] }) },
+        { n: 'Flood 52°', deg: 52, dia: [[7, 6.1], [10, 8.8], [15, 13.2]], data: D([7, 10, 15], { 5600: [5000, 2450, 1075] }) }
+      ] },
+    // Aputure LS 300x: Aputure data sheet (3200 / 4300 / 5500 K published).
+    { id: 'ls300x', brand: 'Aputure', series: 'Light Storm (LS)', name: 'LS 300x', kind: '300 W bi-colour point source', cct: [2700, 6500], def: 5500,
+      modes: [
+        { n: 'Hyper Reflector', deg: 55, data: D(A3, { 3200: [16200, 1300, 450], 4300: [24300, 2100, 700], 5500: [20500, 1700, 550] }) },
+        { n: 'Bare bulb', deg: 105, data: D(A3, { 3200: [5100, 580, 220], 4300: [7500, 800, 350], 5500: [6300, 700, 250] }) },
+        { n: 'Fresnel 2X flood 40°', deg: 40, data: D(A3, { 3200: [16800, 2200, 830], 4300: [25500, 3400, 1250], 5500: [20700, 2800, 1000] }) },
+        { n: 'Fresnel 2X spot 12°', deg: 12, data: D(A3, { 3200: [37000, 4600, 1700], 4300: [56000, 7000, 2600], 5500: [46000, 5700, 2100] }) }
+      ] },
+    // Aputure LS 600x Pro: Aputure LS 600x Pro photometrics (2700-6500 K, 1-7 m).
+    { id: 'ls600x', brand: 'Aputure', series: 'Light Storm (LS)', name: 'LS 600x Pro', kind: '600 W bi-colour point source', cct: [2700, 6500], def: 5600,
+      modes: [
+        { n: 'Hyper Reflector', deg: 55, data: D(A600, { 2700: [36500, 7760, 3220, 1150, 583], 3200: [45300, 9650, 4010, 1426, 722], 4300: [62900, 13390, 5560, 1978, 1002], 5600: [63900, 13530, 5610, 1996, 1012], 6500: [55300, 11750, 4880, 1731, 878] }) },
+        { n: 'Bare bulb', data: D(A600, { 2700: [9420, 2427, 1104, 423, 230], 3200: [11630, 2995, 1364, 524, 285], 4300: [16040, 4130, 1874, 724, 391], 5600: [16060, 4150, 1880, 728, 393], 6500: [13890, 3590, 1628, 629, 340] }) },
+        { n: 'F10 Fresnel flood 45°', deg: 45, data: D(A600, { 2700: [32300, 8810, 4070, 1530, 808], 3200: [39800, 10950, 5060, 1898, 1001], 4300: [55100, 15150, 7010, 2629, 1374], 5600: [55800, 15280, 7070, 2653, 1398], 6500: [48300, 13250, 6150, 2301, 1215] }) },
+        { n: 'F10 Fresnel spot 15°', deg: 15, data: D(A600, { 2700: [79100, 22160, 10740, 3900, 2037], 3200: [98500, 27550, 13270, 4840, 2526], 4300: [135300, 38200, 18370, 6690, 3490], 5600: [137000, 38600, 18510, 6730, 3530], 6500: [119200, 33600, 16060, 5850, 3060] }) }
+      ] },
+    // Aputure LS 600c Pro (first version): Aputure help centre photometrics (2300-10000 K).
+    { id: 'ls600c', brand: 'Aputure', series: 'Light Storm (LS)', name: 'LS 600c Pro', kind: '600 W RGBWW point source', cct: [2300, 10000], def: 5600,
+      modes: [
+        { n: 'Hyper Reflector', deg: 55, data: D(A3, { 2300: [39500, 3770, 1444], 3200: [42800, 4160, 1586], 4300: [46800, 4570, 1728], 5600: [51100, 5020, 1889], 7500: [50700, 5030, 1877], 10000: [44300, 4500, 1651] }) },
+        { n: 'Bare bulb', data: D(A3, { 2300: [12460, 1481, 608], 3200: [13700, 1638, 668], 4300: [15030, 1778, 743], 5600: [16450, 1937, 817], 7500: [16440, 1935, 819], 10000: [14300, 1686, 721] }) },
+        { n: 'F10 Fresnel flood 45°', deg: 45, data: D(A3, { 2300: [19930, 2517, 1007], 3200: [21570, 2770, 1085], 4300: [23490, 3030, 1169], 5600: [25500, 3320, 1254], 7500: [25300, 3320, 1245], 10000: [22280, 2950, 1099] }) },
+        { n: 'F10 Fresnel spot 15°', deg: 15, data: D(A3, { 2300: [44300, 5710, 2265], 3200: [48700, 6270, 2490], 4300: [52700, 6840, 2740], 5600: [57300, 7440, 3010], 7500: [57000, 7420, 3010], 10000: [50200, 6530, 2685] }) }
+      ] },
+    // Aputure LS 1200d Pro: Aputure photometrics (5600 K, 3-9 m).
+    { id: 'ls1200d', brand: 'Aputure', series: 'Light Storm (LS)', name: 'LS 1200d Pro', kind: '1200 W daylight point source', cct: [5600, 5600], def: 5600,
+      modes: [
+        { n: 'Hyper Reflector medium 30°', deg: 30, data: D(A1200, { 5600: [22400, 8200, 4660, 2880] }) },
+        { n: 'Hyper Reflector narrow 15°', deg: 15, data: D(A1200, { 5600: [83100, 28340, 15200, 8580] }) },
+        { n: 'Hyper Reflector wide 55°', deg: 55, data: D(A1200, { 5600: [13010, 4800, 2706, 1775] }) },
+        { n: 'Bare bulb', data: D(A1200, { 5600: [6380, 2802, 1538, 964] }) },
+        { n: 'F10 Fresnel flood', data: D(A1200, { 5600: [14470, 5590, 2840, 1920] }) },
+        { n: 'F10 Fresnel spot', data: D(A1200, { 5600: [32410, 12090, 6160, 3940] }) }
+      ] },
+    // Nanlite PavoTube II XR: Nanlite technical data (15XR/30XR/60XR tables, 6XR launch figures).
+    { id: 'pt6xr', brand: 'Nanlite', series: 'PavoTube II XR', name: 'PavoTube II 6XR', kind: '10 in RGBWW pixel tube', cct: [2700, 12000], def: 5600, tube: 1,
+      modes: [{ n: 'Bare tube', data: { 3200: [[0.5, 519], [1, 130], [2, 33]], 5600: [[0.5, 562], [1, 139]] } }] },
+    { id: 'pt15xr', brand: 'Nanlite', series: 'PavoTube II XR', name: 'PavoTube II 15XR', kind: '2 ft RGBWW pixel tube', cct: [2700, 12000], def: 5600, tube: 1,
+      modes: [{ n: 'Bare tube', data: D(NT, { 2700: [343, 86, 38], 3200: [350, 87, 39], 5600: [377, 94, 42], 6500: [386, 97, 43] }) }] },
+    { id: 'pt30xr', brand: 'Nanlite', series: 'PavoTube II XR', name: 'PavoTube II 30XR', kind: '4 ft RGBWW pixel tube', cct: [2700, 12000], def: 5600, tube: 1,
+      modes: [{ n: 'Bare tube', data: D(NT, { 2700: [686, 174, 78], 3200: [688, 175, 78], 5600: [746, 189, 84], 6500: [770, 194, 87] }) }] },
+    { id: 'pt60xr', brand: 'Nanlite', series: 'PavoTube II XR', name: 'PavoTube II 60XR', kind: '8 ft RGBWW pixel tube', cct: [2700, 12000], def: 5600, tube: 1,
+      modes: [{ n: 'Bare tube', data: { 2700: [[0.5, 2114], [1, 900], [2, 336], [3, 180]], 3200: [[0.5, 2176], [1, 928], [2, 345], [3, 184]], 5600: [[0.5, 2324], [1, 991], [2, 369], [3, 194]], 6500: [[1, 1024], [2, 380], [3, 201]] } }] }
+  ];
+  FK.fixture = function (id) { for (var i = 0; i < FK.FIXTURES.length; i++) if (FK.FIXTURES[i].id === id) return FK.FIXTURES[i]; return FK.FIXTURES[0]; };
+  // Lux at d metres along one published curve.
+  FK.curveAt = function (pts, d) {
+    var a, b, i, last = pts[pts.length - 1];
+    if (pts.length === 1 || d >= last[0]) { a = d >= last[0] ? last : pts[0]; return a[1] * Math.pow(a[0] / d, 2); }
+    if (d <= pts[0][0]) { a = pts[0]; b = pts[1]; }
+    else for (i = 1; i < pts.length; i++) if (d <= pts[i][0]) { a = pts[i - 1]; b = pts[i]; break; }
+    return a[1] * Math.pow(d / a[0], Math.log(b[1] / a[1]) / Math.log(b[0] / a[0]));
+  };
+  // Lux on axis for one modifier at colour temperature k and d metres, plus notes on how sure it is.
+  FK.throwAt = function (fix, mi, dM, k) {
+    var m = fix.modes[mi] || fix.modes[0], ks = Object.keys(m.data).map(Number).sort(function (a, b) { return a - b; });
+    var lux, kLo = ks[0], kHi = ks[ks.length - 1], kUsed = Math.min(Math.max(k, kLo), kHi), i;
+    if (ks.length === 1 || kUsed <= kLo) lux = FK.curveAt(m.data[kLo], dM);
+    else if (kUsed >= kHi) lux = FK.curveAt(m.data[kHi], dM);
+    else for (i = 1; i < ks.length; i++) if (kUsed <= ks[i]) {
+      var t = (FK.mired(kUsed) - FK.mired(ks[i - 1])) / (FK.mired(ks[i]) - FK.mired(ks[i - 1]));
+      lux = FK.curveAt(m.data[ks[i - 1]], dM) * (1 - t) + FK.curveAt(m.data[ks[i]], dM) * t; break;
+    }
+    var near = Infinity, far = 0, beamM = null;
+    ks.forEach(function (c) { m.data[c].forEach(function (p) { near = Math.min(near, p[0]); far = Math.max(far, p[0]); }); });
+    if (m.dia) { var r = 0; m.dia.forEach(function (p) { r += p[1] / p[0]; }); beamM = dM * r / m.dia.length; }
+    else if (m.deg && !fix.tube) beamM = 2 * dM * Math.tan(m.deg * Math.PI / 360);
+    return { lux: lux, beamM: beamM, beamExact: !!m.dia, near: near, far: far, kUsed: kUsed, kLo: kLo, kHi: kHi };
   };
 
   // ---------- Gels, ND and diffusion for the stack ----------

@@ -219,15 +219,14 @@
 
   // ---------- LIGHT TAB ----------
   function throwCard() {
-    var fi = S.m.t_f || FK.FIXTURES[0].id, u = S.m.t_u || 'ft', groups = [];
+    var fx = FK.fixture(S.m.t_f), u = S.m.t_u || 'ft', groups = [];
     FK.FILTERS.forEach(function (f) { if (groups.indexOf(f.g) < 0) groups.push(f.g); });
     return '<div class="card" id="t_card"><h2>Fixture throw</h2><p class="h">Pick a light, its beam and the distance to the subject. Then stack gels and diffusion to see what you lose and how the colour moves.</p>' +
-      '<label class="f"><span>Fixture</span><div class="inp"><select id="t_f">' + FK.FIXTURES.map(function (x) {
-        return '<option value="' + x.id + '"' + (x.id === fi ? ' selected' : '') + '>' + esc(x.name) + '</option>';
-      }).join('') + '</select><em>▾</em></div><small id="t_kind"></small></label>' +
+      '<div class="f fx"><span>Fixture</span><button class="pick" id="t_pick" data-pick="1" aria-haspopup="dialog"></button><small id="t_kind"></small></div>' +
       '<div class="chips" id="t_beams"></div>' +
       '<div class="row">' + nf('t_d', 'Distance to subject', u === 'm' ? 10 : 33, '') +
       '<label class="f"><span>Units</span><div class="inp"><select id="t_u"><option value="ft"' + (u === 'ft' ? ' selected' : '') + '>Feet</option><option value="m"' + (u === 'm' ? ' selected' : '') + '>Metres</option></select><em>▾</em></div></label></div>' +
+      '<label class="f"><span>Fixture set to</span><div class="inp"><input id="t_k" type="number" inputmode="decimal" value="' + esc(mv('t_k', fx.def)) + '"><em>K</em></div><small id="t_kr"></small></label>' +
       '<div class="out" id="t_out"></div>' +
       '<label class="f" style="margin-top:12px"><span>Add a gel, ND or diffusion</span><div class="inp"><select id="t_add"><option value="">Choose…</option>' +
       groups.map(function (g) {
@@ -252,11 +251,38 @@
       }).join('') + '</table></div>';
     return { sub: 'light maths', left: left, right: h };
   }
+  function kRange(f) { return f.cct[0] === f.cct[1] ? fmtK(f.cct[0]) + ' K' : fmtK(f.cct[0]) + '–' + fmtK(f.cct[1]) + ' K'; }
+  // Fixture library, laid out like a console's patch list: brand, then series, then the light.
+  var pickOpen = null;
+  function openPicker(brand) {
+    var cur = FK.fixture(S.m.t_f), brands = [], showing = $('sheet').className === 'on' ? $('box').scrollTop : 0;
+    FK.FIXTURES.forEach(function (f) { if (brands.indexOf(f.brand) < 0) brands.push(f.brand); });
+    pickOpen = brand === undefined ? cur.brand : (pickOpen === brand ? null : brand);
+    var h = '<h3>Fixture library</h3><p class="h">Pick a brand, then a light from its series.</p>';
+    brands.forEach(function (b) {
+      var list = FK.FIXTURES.filter(function (f) { return f.brand === b; }), on = pickOpen === b, series = [];
+      list.forEach(function (f) { if (series.indexOf(f.series) < 0) series.push(f.series); });
+      h += '<button class="pbrand' + (on ? ' on' : '') + '" data-pbrand="' + esc(b) + '" aria-expanded="' + on + '"><b>' + esc(b) + '</b><span>' + list.length + (list.length === 1 ? ' light' : ' lights') + '</span><em>' + (on ? '▴' : '▾') + '</em></button>';
+      if (on) series.forEach(function (sr) {
+        h += '<div class="pser">' + esc(sr) + '</div>' + list.filter(function (f) { return f.series === sr; }).map(function (f) {
+          return '<button class="pfix' + (f.id === cur.id ? ' on' : '') + '" data-pfix="' + f.id + '"><b>' + esc(f.name) + '</b><span>' + esc(f.kind) + ' · ' + kRange(f) + '</span></button>';
+        }).join('');
+      });
+    });
+    h += '<button class="btn o" data-act="sheetClose">Cancel</button>';
+    $('box').innerHTML = h; $('sheet').className = 'on'; $('box').scrollTop = showing;
+  }
+  function pickFixture(id) {
+    var f = FK.fixture(id), k = num(S.m.t_k);
+    S.m.t_f = f.id; S.m.t_b = 0;
+    if (f.cct[0] === f.cct[1] || !(k >= f.cct[0] && k <= f.cct[1])) S.m.t_k = String(f.def);
+    closeSheet();
+    if ($('t_k')) $('t_k').value = S.m.t_k;
+    calcLight('t_f');
+  }
   function calcThrow(src) {
     if (!$('t_card')) return;
-    var fix = null, i;
-    for (i = 0; i < FK.FIXTURES.length; i++) if (FK.FIXTURES[i].id === $('t_f').value) fix = FK.FIXTURES[i];
-    fix = fix || FK.FIXTURES[0]; S.m.t_f = fix.id;
+    var fix = FK.fixture(S.m.t_f); S.m.t_f = fix.id;
     var stack = Array.isArray(S.m.t_stack) ? S.m.t_stack : (S.m.t_stack = []);
     if (src === 't_add' && $('t_add').value) {
       var add = $('t_add').value, fa = FK.filter(add);
@@ -271,26 +297,39 @@
     }
     S.m.t_u = u;
     var mi = +S.m.t_b; if (!(mi >= 0 && mi < fix.modes.length)) mi = 0; S.m.t_b = mi;
-    $('t_kind').textContent = fix.kind + ', ' + fmtK(fix.cct) + ' K';
-    $('t_beams').innerHTML = fix.modes.map(function (m, j) {
-      return '<button class="chip' + (j === mi ? ' on' : '') + '" data-beam="' + j + '">' + m.n + ' ' + m.deg + '°</button>';
+    var fixed = fix.cct[0] === fix.cct[1];
+    $('t_pick').innerHTML = '<span><b>' + esc(fix.brand) + '</b> ' + esc(fix.name) + '</span><em>▾</em>';
+    $('t_kind').textContent = fix.kind + ', ' + kRange(fix);
+    $('t_beams').innerHTML = fix.modes.length < 2 ? '' : fix.modes.map(function (m, j) {
+      return '<button class="chip' + (j === mi ? ' on' : '') + '" data-beam="' + j + '">' + esc(m.n) + '</button>';
     }).join('');
+    // Kelvin: a tunable light is limited to its range; a fixed source (HMI, daylight LED) puts out
+    // its rated output, and the box is its measured colour, used as the start of the colour maths.
+    var kIn = gv('t_k'), kSet = kIn > 0 ? kIn : fix.def, kWarn = '';
+    if (!fixed && (kSet < fix.cct[0] || kSet > fix.cct[1])) {
+      kWarn = 'This light only goes from ' + kRange(fix) + ', so this uses ' + fmtK(Math.min(Math.max(kSet, fix.cct[0]), fix.cct[1])) + ' K.';
+      kSet = Math.min(Math.max(kSet, fix.cct[0]), fix.cct[1]);
+    }
+    $('t_kr').textContent = fixed ? 'Fixed ' + fmtK(fix.def) + ' K source. Type its measured colour if it reads different; output stays at its rating.' : 'Output changes with colour temperature, so set what the light is dialled to.';
     var d = gv('t_d'), dM = u === 'm' ? d : d * 0.3048, unit = u === 'm' ? 'm' : 'ft';
     var tot = FK.stackTotals(stack);
     if (!(d > 0)) { $('t_out').innerHTML = '<div class="lbl">Enter a distance</div>'; }
     else {
-      var r = FK.throwAt(fix, mi, dM), beam = u === 'm' ? r.beamM : r.beamM / 0.3048;
-      var lx = r.lux * tot.T, k = FK.applyShift(fix.cct, tot.ms);
+      var r = FK.throwAt(fix, mi, dM, kSet), beam = r.beamM === null ? null : (u === 'm' ? r.beamM : r.beamM / 0.3048);
+      var lx = r.lux * tot.T, k = FK.applyShift(kSet, tot.ms), toU = function (m) { return u === 'm' ? +m.toFixed(1) + ' m' : Math.round(m / 0.3048) + ' ft'; };
       var t = '<div class="lbl">' + (tot.items.length ? 'At the subject, through the stack' : 'At the subject') + '</div>' +
         '<div class="big">' + fmtK(lx) + '<i>lux</i></div>' +
-        '<div class="note">' + fmtK(lx / FK.FC) + ' fc · beam about ' + beam.toFixed(1) + ' ' + unit + ' across' +
+        '<div class="note">' + fmtK(lx / FK.FC) + ' fc at ' + fmtK(kSet) + ' K' + (beam === null ? (fix.tube ? ' · soft source, no hard beam edge' : '') : ' · beam about ' + beam.toFixed(1) + ' ' + unit + ' across') +
         (tot.items.length ? ' · bare head ' + fmtK(r.lux) + ' lux' : '') + '</div>';
       if (tot.items.length) {
         t += '<div class="note">Light loss <b class="bad">' + sgn(-tot.stops, 2) + ' stops</b> (' + (tot.T * 100).toFixed(tot.T < 0.1 ? 1 : 0) + '% gets through). ' +
-          'Colour ' + (k ? sw(k) + fmtK(fix.cct) + ' K → <b>' + fmtK(k) + ' K</b>' : '<b class="bad">out of range</b>') + (tot.ms ? ' (' + sgn(tot.ms) + ' mired)' : ', unchanged') + '.' +
+          (!tot.ms ? 'Colour stays at ' + fmtK(kSet) + ' K.' : 'Colour ' + (k ? sw(k) + fmtK(kSet) + ' K → <b>' + fmtK(k) + ' K</b>' : '<b class="bad">out of range</b>') + ' (' + sgn(tot.ms) + ' mired).') +
           (Math.abs(tot.cc) >= 0.01 ? ' Tint <span class="' + (tot.cc > 0 ? 'ok' : 'mag') + '">' + (+Math.abs(tot.cc).toFixed(2)) + ' CC ' + (tot.cc > 0 ? 'green' : 'magenta') + '</span>.' : '') + '</div>';
       }
-      if (dM < fix.rated) t += '<div class="note">ARRI rates this light from ' + fix.rated + ' m (' + Math.round(fix.rated / 0.3048) + ' ft). Closer than that, treat the number as a rough guide.</div>';
+      if (kWarn) t += '<div class="note bad">' + kWarn + '</div>';
+      if (!fixed && r.kUsed !== kSet) t += '<div class="note">' + esc(fix.brand) + ' publishes this light’s output from ' + fmtK(r.kLo) + ' to ' + fmtK(r.kHi) + ' K, so this uses the ' + fmtK(r.kUsed) + ' K figures.</div>';
+      if (dM < r.near - 1e-6) t += '<div class="note">Closer than ' + esc(fix.brand) + '’s nearest published reading (' + toU(r.near) + '), so treat this as a rough guide.</div>';
+      else if (dM > r.far + 1e-6) t += '<div class="note">Past ' + esc(fix.brand) + '’s farthest published reading (' + toU(r.far) + '); worked out from there by inverse-square.</div>';
       $('t_out').innerHTML = t;
     }
     if (!tot.items.length) $('t_stack').innerHTML = '<div class="empty">No gels or diffusion on the light.</div>';
@@ -589,7 +628,7 @@
   // Some iPhone pickers only send "change" for drop-downs; handling twice is harmless.
   document.addEventListener('change', function (e) {
     var id = e.target.id;
-    if (S.tab === 'light' && (id === 't_f' || id === 't_u' || id === 't_add')) calcLight(id);
+    if (S.tab === 'light' && (id === 't_u' || id === 't_add')) calcLight(id);
   });
   document.addEventListener('click', function (e) {
     var t = e.target, el;
@@ -599,6 +638,9 @@
       if (el.getAttribute('data-tab')) { if (S.tab === el.getAttribute('data-tab')) return; S.tab = el.getAttribute('data-tab'); save(); render(); window.scrollTo(0, 0); return; }
       if (el.getAttribute('data-act')) return act(el.getAttribute('data-act'), el.getAttribute('data-id'));
       if (el.getAttribute('data-quiz')) return quizPick(parseFloat(el.getAttribute('data-quiz')));
+      if (el.hasAttribute('data-pick')) { openPicker(); return; }
+      if (el.hasAttribute('data-pbrand')) { openPicker(el.getAttribute('data-pbrand')); return; }
+      if (el.hasAttribute('data-pfix')) { pickFixture(el.getAttribute('data-pfix')); return; }
       if (el.hasAttribute('data-beam')) { S.m.t_b = +el.getAttribute('data-beam'); calcLight('t_b'); return; }
       if (el.hasAttribute('data-rm')) { (S.m.t_stack || []).splice(+el.getAttribute('data-rm'), 1); calcLight('t_rm'); return; }
       if (el.hasAttribute('data-tclear')) { S.m.t_stack = []; calcLight('t_rm'); return; }

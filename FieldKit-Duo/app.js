@@ -253,18 +253,22 @@
   }
   function kRange(f) { return f.cct[0] === f.cct[1] ? fmtK(f.cct[0]) + ' K' : fmtK(f.cct[0]) + '–' + fmtK(f.cct[1]) + ' K'; }
   // Fixture library, laid out like a console's patch list: brand, then series, then the light.
-  var pickOpen = null;
-  function openPicker(brand) {
+  var pickOpen = null, serOpen = {};
+  function openPicker(brand, series) {
     var cur = FK.fixture(S.m.t_f), brands = [], showing = $('sheet').className === 'on' ? $('box').scrollTop : 0;
     FK.FIXTURES.forEach(function (f) { if (brands.indexOf(f.brand) < 0) brands.push(f.brand); });
-    pickOpen = brand === undefined ? cur.brand : (pickOpen === brand ? null : brand);
+    if (brand === undefined) { pickOpen = cur.brand; serOpen = {}; serOpen[cur.brand + '|' + cur.series] = true; }
+    else if (series === undefined) pickOpen = pickOpen === brand ? null : brand;
+    else serOpen[brand + '|' + series] = !serOpen[brand + '|' + series];
     var h = '<h3>Fixture library</h3><p class="h">Pick a brand, then a light from its series.</p>';
     brands.forEach(function (b) {
       var list = FK.FIXTURES.filter(function (f) { return f.brand === b; }), on = pickOpen === b, series = [];
       list.forEach(function (f) { if (series.indexOf(f.series) < 0) series.push(f.series); });
       h += '<button class="pbrand' + (on ? ' on' : '') + '" data-pbrand="' + esc(b) + '" aria-expanded="' + on + '"><b>' + esc(b) + '</b><span>' + list.length + (list.length === 1 ? ' light' : ' lights') + '</span><em>' + (on ? '▴' : '▾') + '</em></button>';
       if (on) series.forEach(function (sr) {
-        h += '<div class="pser">' + esc(sr) + '</div>' + list.filter(function (f) { return f.series === sr; }).map(function (f) {
+        var key = b + '|' + sr, sOn = series.length === 1 || !!serOpen[key], inSer = list.filter(function (f) { return f.series === sr; });
+        h += '<button class="pser' + (sOn ? ' on' : '') + '" data-pbrand="' + esc(b) + '" data-pser="' + esc(sr) + '" aria-expanded="' + sOn + '"><span>' + esc(sr) + '</span><i>' + inSer.length + '</i><em>' + (sOn ? '▴' : '▾') + '</em></button>';
+        if (sOn) h += inSer.map(function (f) {
           return '<button class="pfix' + (f.id === cur.id ? ' on' : '') + '" data-pfix="' + f.id + '"><b>' + esc(f.name) + '</b><span>' + esc(f.kind) + ' · ' + kRange(f) + '</span></button>';
         }).join('');
       });
@@ -639,6 +643,7 @@
       if (el.getAttribute('data-act')) return act(el.getAttribute('data-act'), el.getAttribute('data-id'));
       if (el.getAttribute('data-quiz')) return quizPick(parseFloat(el.getAttribute('data-quiz')));
       if (el.hasAttribute('data-pick')) { openPicker(); return; }
+      if (el.hasAttribute('data-pser')) { openPicker(el.getAttribute('data-pbrand'), el.getAttribute('data-pser')); return; }
       if (el.hasAttribute('data-pbrand')) { openPicker(el.getAttribute('data-pbrand')); return; }
       if (el.hasAttribute('data-pfix')) { pickFixture(el.getAttribute('data-pfix')); return; }
       if (el.hasAttribute('data-beam')) { S.m.t_b = +el.getAttribute('data-beam'); calcLight('t_b'); return; }

@@ -174,7 +174,7 @@
     if (dk && isFinite(ds)) {
       var res = FK.applyShift(dk, ds);
       var tint = Math.abs(dg) < 0.01 ? '' : '<div class="note">Tint: <span class="' + (dg > 0 ? 'ok' : 'mag') + '">' + (+Math.abs(dg).toFixed(2)) + ' CC ' + (dg > 0 ? 'green' : 'magenta') + '</span>, roughly ' + (dg > 0 ? '+' : '−') + Math.abs(FK.ccToDuv(dg)).toFixed(3) + ' Duv.</div>';
-      $('d_out').innerHTML = '<div class="lbl">Result</div>' + (res ? '<div class="big">' + sw(res) + fmtK(res) + '<i>K</i></div><div class="note">' + FK.mired(dk).toFixed(0) + ' ' + sgn(ds) + ' = ' + (FK.mired(dk) + ds).toFixed(0) + ' mired</div>' : '<div class="big bad">Out of range</div>') + tint;
+      $('d_out').innerHTML = '<div class="lbl">Result</div>' + (res ? '<div class="big">' + sw(res) + fmtK(res) + '<i>K</i></div><div class="note">' + FK.mired(dk).toFixed(0) + ' ' + (ds < 0 ? '− ' + Math.abs(ds) : '+ ' + Math.abs(ds)) + ' = ' + (FK.mired(dk) + ds).toFixed(0) + ' mired</div>' : '<div class="big bad">Out of range</div>') + tint;
     } else $('d_out').innerHTML = '';
     // E: render
     var el = kv('e_l'), ew = kv('e_wb');
@@ -361,9 +361,9 @@
       var lx = tf.lux, k = FK.applyShift(kSet, tot.ms), toU = function (m) { return u === 'm' ? +m.toFixed(1) + ' m' : Math.round(m / 0.3048) + ' ft'; };
       var show = function (m) { return u === 'm' ? m.toFixed(1) + ' m' : (Math.round(m / 0.3048 * 2) / 2) + ' ft'; };
       var fn = FK.fstop(lx, iso, sa, fps, nd), tSec = FK.shutterT(sa, fps), st = FK.thirds(fn), ndStops = Math.round(nd / 0.3);
-      var t = (tot.items.length ? '<div class="gtabs" aria-hidden="true">' + tot.items.map(function (f) {
-        var c = gelCol(f); return '<span class="gtab" style="background:' + c[0] + ';color:' + c[1] + '">' + esc(f.id + ' ' + gelName(f)) + '</span>';
-      }).join('') + '</div>' : '') + '<div class="pair"><div><div class="lbl">' + (!tot.items.length ? 'At the subject' : tf.s > 0 ? 'At the subject, through the 4×4' : 'At the subject, through the stack') + '</div>' +
+      // Meter status line across the top of the window: what's in front of the lamp, and the camera.
+      var t = '<div class="lcdh"><span>' + (tot.items.length ? esc(tot.items.map(function (f) { return f.id; }).join(' + ')) + (tf.s > 0 ? ' · 4×4' : '') : 'Bare head') + '</span>' +
+        '<span>ISO ' + iso + ' · 1/' + Math.round(1 / tSec) + (nd ? ' · ND ' + nd : '') + '</span></div>' + '<div class="pair"><div><div class="lbl">' + (!tot.items.length ? 'At the subject' : tf.s > 0 ? 'Thru the 4×4' : 'Thru the stack') + '</div>' +
         '<div class="big">' + fmtK(lx) + '<i>lux</i></div></div>' +
         '<div class="stop"><div class="lbl">Shoot at</div><div class="big">' + fmtStop(fn) + '</div></div></div>' +
         '<div class="note">' + fmtK(lx / FK.FC) + ' fc at ' + fmtK(kSet) + ' K' + (beam === null ? (fix.tube ? ' · soft source, no hard beam edge' : '') : ' · bare beam about ' + beam.toFixed(1) + ' ' + unit + ' across') +
@@ -400,7 +400,7 @@
       };
       $('t_stack').innerHTML = '<table class="stack"><tr><th>In the stack</th><th class="r">Light</th><th class="r">Stops</th><th class="r">Shift</th></tr>' +
         tot.items.map(function (f, j) {
-          return '<tr><td><span class="nm"><button class="rm" data-rm="' + j + '" aria-label="Remove ' + esc(f.n) + '">×</button><i class="gsw" style="background:' + gelCol(f)[0] + '"></i><span>' + esc(gelName(f)) + ' <span class="gno">' + esc(f.id) + '</span></span></span></td><td class="r">' + (f.approx ? '≈' : '') + f.t + '%</td><td class="r">' + sgn(-Math.log(100 / f.t) / Math.LN2, 2) + '</td><td class="r">' + shift(f) + '</td></tr>';
+          return '<tr><td><span class="nm"><button class="rm" data-rm="' + j + '" aria-label="Remove ' + esc(f.n) + '">×</button><i class="gsw" style="background:' + gelCol(f)[0] + ';color:' + gelCol(f)[0] + '"></i><span>' + esc(gelName(f)) + ' <span class="gno">' + esc(f.id) + '</span></span></span></td><td class="r">' + (f.approx ? '≈' : '') + f.t + '%</td><td class="r">' + sgn(-Math.log(100 / f.t) / Math.LN2, 2) + '</td><td class="r">' + shift(f) + '</td></tr>';
         }).join('') +
         '<tr class="key"><td>Total</td><td class="r">' + (tot.approx ? '≈' : '') + (tot.T * 100).toFixed(tot.T < 0.1 ? 1 : 0) + '%</td><td class="r">' + sgn(-tot.stops, 2) + '</td><td class="r">' +
         (tot.ms ? '<span class="' + (tot.ms > 0 ? 'warm' : 'cool') + '">' + sgn(tot.ms) + '</span>' : '') + (tot.ms && tot.cc ? '<br>' : '') +

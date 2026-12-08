@@ -1,11 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="14 14 80 80" width="1024" height="1024">
-  <defs>
-    <linearGradient id="g" x1="38" y1="54" x2="70" y2="54" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#FFA040"/><stop offset="1" stop-color="#5FB0FF"/>
-    </linearGradient>
-  </defs>
-  <rect x="14" y="14" width="80" height="80" fill="#0d0f13"/>
-  <circle cx="54" cy="54" r="16" fill="url(#g)"/>
-  <path d="M30,54h-6M36,36l-4,-4M36,72l-4,4M54,30v-6" stroke="#FFB057" stroke-width="5" stroke-linecap="round" fill="none"/>
-  <path d="M78,54h6M72,36l4,-4M72,72l4,4M54,78v6" stroke="#6CB8FF" stroke-width="5" stroke-linecap="round" fill="none"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 112" width="1024" height="1024">
+  <rect width="112" height="112" fill="#1b191e"/>
+  <g transform="translate(56 56) scale(.86) translate(-56 -54)">
+    <rect x="44" y="18" width="24" height="76" rx="6" fill="#ff9f43" opacity=".9" transform="rotate(-26 56 86)" style="mix-blend-mode:screen"/>
+    <rect x="44" y="18" width="24" height="76" rx="6" fill="#4d8bff" opacity=".9" transform="rotate(26 56 86)" style="mix-blend-mode:screen"/>
+    <rect x="44" y="14" width="24" height="80" rx="6" fill="#6fd98a" opacity=".85" style="mix-blend-mode:screen"/>
+    <circle cx="56" cy="84" r="4.5" fill="#1b191e" stroke="#f3f0f5" stroke-width="2"/>
+  </g>
 </svg>

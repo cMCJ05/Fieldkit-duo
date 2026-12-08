@@ -1,9 +1,10 @@
 // Offline cache for Field Kit.
-// Opens instantly from the cache (works with no signal), then quietly fetches
-// any newer files so the next launch has them. After uploading changes,
-// close and reopen the app twice to see them. Bump VERSION if you add or rename files.
-var VERSION = 'fieldkit-duo-v10';
+// Checks the network first, so a new version shows up the first time the app is
+// opened after an upload. With no signal (or a slow one) it uses the saved copy.
+// Bump VERSION if you add or rename files.
+var VERSION = 'fieldkit-duo-v11';
 var FILES = ['./', 'index.html', 'core.js', 'app.js', 'manifest.webmanifest',
+  'fonts/Archivo.woff', 'fonts/DMMono-Regular.woff', 'fonts/DMMono-Medium.woff',
   'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', function (e) {
@@ -20,11 +21,14 @@ self.addEventListener('fetch', function (e) {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== self.location.origin) return;
   e.respondWith(caches.open(VERSION).then(function (c) {
     return c.match(e.request, { ignoreSearch: true }).then(function (hit) {
-      var net = fetch(e.request).then(function (res) {
-        if (res && res.ok) c.put(e.request, res.clone());
-        return res;
-      }).catch(function () { return hit; });
-      return hit || net;
+      var net = fetch(e.request, { cache: 'no-cache' }).then(function (res) {
+        if (res && res.ok) { c.put(e.request, res.clone()); return res; }
+        return hit || res;
+      });
+      if (!hit) return net;
+      // A weak signal on set shouldn't hold the app up: after 2.5 s use the saved copy.
+      var slow = new Promise(function (r) { setTimeout(function () { r(hit); }, 2500); });
+      return Promise.race([net.catch(function () { return hit; }), slow]);
     });
   }));
 });

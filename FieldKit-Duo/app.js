@@ -116,7 +116,7 @@
       '<div class="row">' + nf('d_s', 'Shift', 0, 'mired') + nf('d_g', 'Green (+) / magenta (−)', 0, 'CC') + '</div>' +
       gelRow('CTO', 'warm', FK.GELS.filter(function (g) { return g.s > 0; }), 'ms') +
       gelRow('CTB', 'cool', FK.GELS.filter(function (g) { return g.s < 0; }), 'ms') +
-      gelRow('CT Straw', 'warm', FK.STRAW, 'ms') +
+      gelRow('CT Straw', 'straw', FK.STRAW, 'ms') +
       gelRow('Plus Green', 'ok', FK.GREEN, 'cc') +
       gelRow('Minus Green', 'mag', FK.GREEN, 'cc') +
       '<div class="chips"><button class="chip" data-clear="1">Clear all</button></div>' +
@@ -283,6 +283,11 @@
       }).join('') + '</table></div>';
     return { sub: 'light maths', left: left, right: h };
   }
+  // Each filter family gets its swatch-book colour: [swatch, ink for text on it].
+  var GEL_COL = { 'CTO': ['#ff9f43', '#1a1208'], 'CTB': ['#4d8bff', '#0a1430'], 'CT Straw': ['#ffd45e', '#221a04'], 'Plus Green': ['#6fd98a', '#0c2414'],
+    'Minus Green': ['#ff6fb8', '#2e0a1c'], 'ND': ['#8e8a93', '#121014'], 'Diffusion': ['#f3f0f5', '#121014'], 'Heat Shield': ['#cfc9d6', '#121014'] };
+  function gelCol(f) { return GEL_COL[f.g] || GEL_COL.Diffusion; }
+  function gelName(f) { return f.n.replace(' (' + f.id + ')', ''); }
   function kRange(f) { return f.cct[0] === f.cct[1] ? fmtK(f.cct[0]) + ' K' : fmtK(f.cct[0]) + '–' + fmtK(f.cct[1]) + ' K'; }
   // Fixture library, laid out like a console's patch list: brand, then series, then the light.
   var pickOpen = null, serOpen = {};
@@ -356,7 +361,9 @@
       var lx = tf.lux, k = FK.applyShift(kSet, tot.ms), toU = function (m) { return u === 'm' ? +m.toFixed(1) + ' m' : Math.round(m / 0.3048) + ' ft'; };
       var show = function (m) { return u === 'm' ? m.toFixed(1) + ' m' : (Math.round(m / 0.3048 * 2) / 2) + ' ft'; };
       var fn = FK.fstop(lx, iso, sa, fps, nd), tSec = FK.shutterT(sa, fps), st = FK.thirds(fn), ndStops = Math.round(nd / 0.3);
-      var t = '<div class="pair"><div><div class="lbl">' + (!tot.items.length ? 'At the subject' : tf.s > 0 ? 'At the subject, through the 4×4' : 'At the subject, through the stack') + '</div>' +
+      var t = (tot.items.length ? '<div class="gtabs" aria-hidden="true">' + tot.items.map(function (f) {
+        var c = gelCol(f); return '<span class="gtab" style="background:' + c[0] + ';color:' + c[1] + '">' + esc(f.id + ' ' + gelName(f)) + '</span>';
+      }).join('') + '</div>' : '') + '<div class="pair"><div><div class="lbl">' + (!tot.items.length ? 'At the subject' : tf.s > 0 ? 'At the subject, through the 4×4' : 'At the subject, through the stack') + '</div>' +
         '<div class="big">' + fmtK(lx) + '<i>lux</i></div></div>' +
         '<div class="stop"><div class="lbl">Shoot at</div><div class="big">' + fmtStop(fn) + '</div></div></div>' +
         '<div class="note">' + fmtK(lx / FK.FC) + ' fc at ' + fmtK(kSet) + ' K' + (beam === null ? (fix.tube ? ' · soft source, no hard beam edge' : '') : ' · bare beam about ' + beam.toFixed(1) + ' ' + unit + ' across') +
@@ -393,7 +400,7 @@
       };
       $('t_stack').innerHTML = '<table class="stack"><tr><th>In the stack</th><th class="r">Light</th><th class="r">Stops</th><th class="r">Shift</th></tr>' +
         tot.items.map(function (f, j) {
-          return '<tr><td><span class="nm"><button class="rm" data-rm="' + j + '" aria-label="Remove ' + esc(f.n) + '">×</button>' + esc(f.n) + '</span></td><td class="r">' + (f.approx ? '≈' : '') + f.t + '%</td><td class="r">' + sgn(-Math.log(100 / f.t) / Math.LN2, 2) + '</td><td class="r">' + shift(f) + '</td></tr>';
+          return '<tr><td><span class="nm"><button class="rm" data-rm="' + j + '" aria-label="Remove ' + esc(f.n) + '">×</button><i class="gsw" style="background:' + gelCol(f)[0] + '"></i><span>' + esc(gelName(f)) + ' <span class="gno">' + esc(f.id) + '</span></span></span></td><td class="r">' + (f.approx ? '≈' : '') + f.t + '%</td><td class="r">' + sgn(-Math.log(100 / f.t) / Math.LN2, 2) + '</td><td class="r">' + shift(f) + '</td></tr>';
         }).join('') +
         '<tr class="key"><td>Total</td><td class="r">' + (tot.approx ? '≈' : '') + (tot.T * 100).toFixed(tot.T < 0.1 ? 1 : 0) + '%</td><td class="r">' + sgn(-tot.stops, 2) + '</td><td class="r">' +
         (tot.ms ? '<span class="' + (tot.ms > 0 ? 'warm' : 'cool') + '">' + sgn(tot.ms) + '</span>' : '') + (tot.ms && tot.cc ? '<br>' : '') +
@@ -674,7 +681,12 @@
   // the old two-pane split either side of the fold is switched off.
   var duo = false, resetR = false, lastTab = null, lastDuo = null;
   var MQ = window.matchMedia ? window.matchMedia('(min-width: 640px) and (min-height: 460px)') : null;
-  function head(sub) { return '<header><h1>Field <b>Kit</b></h1><span class="sub">' + sub + '</span></header><div class="strip"></div>'; }
+  // Gel Book mark: three see-through gel swatches fanned out like a swatch book.
+  var MARK = '<svg viewBox="0 0 112 112" aria-hidden="true">' +
+    '<rect x="44" y="18" width="24" height="76" rx="6" fill="#ff9f43" opacity=".9" transform="rotate(-26 56 86)" style="mix-blend-mode:screen"/>' +
+    '<rect x="44" y="18" width="24" height="76" rx="6" fill="#4d8bff" opacity=".9" transform="rotate(26 56 86)" style="mix-blend-mode:screen"/>' +
+    '<rect x="44" y="14" width="24" height="80" rx="6" fill="#6fd98a" opacity=".85" style="mix-blend-mode:screen"/></svg>';
+  function head(sub) { return '<header><div class="brand">' + MARK + '<h1>field kit</h1></div><span class="sub">' + sub + '</span></header>'; }
   function tabs() {
     return [['mired', 'Colour'], ['light', 'Light'], ['log', 'Log']].map(function (t) {
       return '<button data-tab="' + t[0] + '"' + (S.tab === t[0] ? ' class="on" aria-current="page"' : '') + '>' + ICON[t[0]] + '<span>' + t[1] + '</span></button>';

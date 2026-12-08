@@ -669,9 +669,9 @@
     light: '<svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M8 14a6 6 0 1 1 8 0c-.8.8-1 1.5-1 2.5H9c0-1-.2-1.700-1-2.500z"/></svg>',
     log: '<svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.500h6V4M9 10h6M9 14h6M9 18h3"/></svg>'
   };
-  // Two panes, one each side of the fold, when the screen is big enough:
-  // iPhone Duo's inner display (669 or 951 wide), iPad, or a desktop browser.
-  // The outer display, Split View and every other iPhone keep the single column.
+  // One page fills the whole screen everywhere. On a big screen (the Duo's inner display,
+  // 669 or 951 wide, an iPad or a desktop) the column just widens to the full width;
+  // the old two-pane split either side of the fold is switched off.
   var duo = false, resetR = false, lastTab = null, lastDuo = null;
   var MQ = window.matchMedia ? window.matchMedia('(min-width: 640px) and (min-height: 460px)') : null;
   function head(sub) { return '<header><h1>Field <b>Kit</b></h1><span class="sub">' + sub + '</span></header><div class="strip"></div>'; }
@@ -681,8 +681,8 @@
     }).join('');
   }
   function render() {
-    duo = !!(MQ && MQ.matches);
-    document.documentElement.classList.toggle('duo', duo);
+    duo = false;
+    document.documentElement.classList.toggle('wide', !!(MQ && MQ.matches));
     var keep = lastTab === S.tab && lastDuo === duo, pl = $('paneL'), pr = $('paneR');
     var sl = keep && pl ? pl.scrollTop : 0, sr = keep && pr && !resetR ? pr.scrollTop : 0;
     var v = S.tab === 'light' ? viewLight() : S.tab === 'log' ? viewLog() : viewMired();
@@ -701,7 +701,7 @@
   }
   // Folding, unfolding or rotating resizes the page: switch layouts in place.
   if (MQ) {
-    var onMQ = function () { if (!!MQ.matches !== duo) render(); };
+    var onMQ = function () { render(); };
     if (MQ.addEventListener) MQ.addEventListener('change', onMQ); else if (MQ.addListener) MQ.addListener(onMQ);
   }
   document.addEventListener('input', function (e) {

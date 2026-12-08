@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Field Kit</title>
-<meta name="claude:search" content="Field Kit is a dark toolkit for film lighting crews, laid out for the folding iPhone Duo: one column on the outer screen, two panes either side of the fold when open. It converts Kelvin to mired, matches white balance, suggests CTO and CTB gels, and does inverse-square, lux, foot-candle and stop maths. A Log tab records lights, meter readings and room layout for each HDRI capture and exports a zip for Blender.">
+<meta name="claude:search" content="Field Kit is a dark toolkit for film lighting crews, laid out for the folding iPhone Duo: each page fills the whole screen, folded or open. It converts Kelvin to mired, matches white balance, suggests CTO and CTB gels, and does inverse-square, lux, foot-candle and stop maths. A Log tab records lights, meter readings and room layout for each HDRI capture and exports a zip for Blender.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Field Kit">
@@ -107,6 +107,9 @@ table.stack{margin-top:6px}table.stack td{font-size:14px;vertical-align:middle}t
    Open, each half of the inner display is about the size of the outer display,
    so the app becomes two panes with a gap over the fold. */
 :root{--fold:24px}
+/* Open: one full-width page across the whole inner display. */
+html.wide #app{max-width:none;padding-left:calc(22px + env(safe-area-inset-left));padding-right:calc(22px + env(safe-area-inset-right))}
+html.wide #sheet .box{max-width:720px}
 .li.sel{background:var(--card2);border-radius:12px;margin:0 -8px;padding-left:10px;padding-right:10px}
 .li.sel+.li{border-top-color:transparent}
 .seg{display:flex;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;margin:0 0 14px}

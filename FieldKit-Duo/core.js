@@ -391,6 +391,63 @@
   FK.stops = function (ratio) { return Math.log(ratio) / Math.LN2; };
   FK.invSquare = function (d1, d2) { var r = (d1 * d1) / (d2 * d2); return { ratio: r, stops: FK.stops(r) }; };
   FK.FC = 10.7639; // lux per foot-candle
+
+  // ---------- Light through the 4x4 frame ----------
+  // The stack sits in a 48 x 48 in frame between the light and the subject. Colour gels and ND
+  // only cut the light, wherever they are. Diffusion splits what gets through: the part it
+  // scatters makes the frame glow as an even (Lambertian) source, and the rest carries on
+  // straight from the lamp. The diffusion's strength score sets how much it scatters.
+  // Glowing square of side a at distance d, on axis: view factor from the subject to the frame.
+  FK.squareView = function (a, d) {
+    var x = a / 2 / d, q = Math.sqrt(1 + x * x);
+    return 4 / (2 * Math.PI) * 2 * (x / q * Math.atan(x / q));
+  };
+  FK.discView = function (r, d) { return r * r / (r * r + d * d); };
+  FK.throughFrame = function (fix, mi, k, dM, fdM, ids) {
+    var tot = FK.stackTotals(ids), s = FK.diffusion(ids) / 100, bare = FK.throwAt(fix, mi, dM, k);
+    var out = { bare: bare, T: tot.T, s: s, lux: bare.lux * tot.T, direct: bare.lux * tot.T, scat: 0, moved: false };
+    if (!(s > 0)) return out;
+    // The frame can't sit behind the light: keep at least 15 cm between them.
+    var gap = Math.max(dM - fdM, 0.15), fd = Math.max(dM - gap, 0.05);
+    out.moved = fd < fdM - 1e-6; out.fd = fd; out.gap = gap;
+    var atF = FK.throwAt(fix, mi, gap, k), view = FK.squareView(FK.FRAME_M, fd), h = FK.FRAME_M / 2, eF = atF.lux;
+    out.close = gap < atF.near - 1e-6; out.beamAtFrame = atF.beamM;
+    if (atF.beamM !== null) {
+      // Work from the light in the whole beam, taken where the maker measured it, so a frame
+      // right up against the lamp doesn't run off the end of the published figures.
+      var ref = out.close ? FK.throwAt(fix, mi, atF.near, k) : atF, rr = ref.beamM / 2, r = Math.max(atF.beamM / 2, 1e-3);
+      eF = ref.lux * rr * rr / (r * r);
+      // A beam narrower than the frame lights only a disc of it.
+      if (r < h * Math.SQRT2) view = r <= h ? FK.discView(r, fd) : Math.min(view, FK.discView(r, fd));
+      out.part = r <= h;
+    }
+    out.onFrame = eF;
+    out.direct = bare.lux * tot.T * (1 - s);
+    out.scat = eF * tot.T * s * view;
+    // Spreading light out can't make the middle of it brighter than the bare light through the
+    // same stack (it matters for tubes, which already throw light everywhere).
+    if (out.direct + out.scat > bare.lux * tot.T) { out.scat = bare.lux * tot.T - out.direct; out.capped = true; }
+    out.lux = out.direct + out.scat;
+    return out;
+  };
+
+  // ---------- Exposure ----------
+  // Incident key light to f-stop, the ASC Manual way: foot-candles = 25 x f^2 / (ISO x t).
+  // In lux that's f^2 = lux x ISO x t / (25 x 10.76). Camera ND takes 1 stop per 0.3.
+  FK.EXPO_C = 25 * FK.FC;
+  FK.shutterT = function (angle, fps) { return angle / 360 / fps; };
+  FK.fstop = function (lux, iso, angle, fps, nd) {
+    var t = FK.shutterT(angle, fps), e = lux * Math.pow(10, -(nd || 0));
+    return Math.sqrt(e * iso * t / FK.EXPO_C);
+  };
+  FK.FULL_STOPS = ['0.5', '0.7', '1', '1.4', '2', '2.8', '4', '5.6', '8', '11', '16', '22', '32', '45', '64'];
+  // Nearest third of a stop, the way a meter shows it: whole stop plus 0, 1/3 or 2/3.
+  FK.thirds = function (n) {
+    var s = Math.round(2 * Math.log(n) / Math.LN2 * 3) / 3, w = Math.floor(s + 1e-9), th = Math.round((s - w) * 3);
+    if (th === 3) { w++; th = 0; }
+    var i = w + 2;
+    return { stops: s, whole: i >= 0 && i < FK.FULL_STOPS.length ? FK.FULL_STOPS[i] : null, third: th };
+  };
   FK.toM = function (v, unit) { return unit === 'ft' ? v * 0.3048 : v; };
 
   // CSV + ZIP (stored, no compression)

@@ -218,6 +218,27 @@
   }
 
   // ---------- LIGHT TAB ----------
+  var CAM = {
+    iso: ['100', '125', '160', '200', '250', '320', '400', '500', '640', '800', '1000', '1280', '1600', '2000', '2500', '3200', '4000', '5000', '6400', '8000', '10000', '12800'],
+    nd: ['0', '0.3', '0.6', '0.9', '1.2', '1.5', '1.8', '2.1', '2.4'],
+    sa: ['11.25', '22.5', '45', '90', '135', '144', '150', '172.8', '180', '216', '270', '360'],
+    fps: ['23.976', '24', '25', '29.97', '30', '48', '50', '59.94', '60', '72', '96', '100', '120']
+  };
+  function camSel(id, label, list, def, txt) {
+    var v = String(mv(id, def)); if (list.indexOf(v) < 0) v = def;
+    return '<label class="f"><span>' + label + '</span><div class="inp"><select id="' + id + '">' + list.map(function (o) {
+      return '<option value="' + o + '"' + (o === v ? ' selected' : '') + '>' + txt(o) + '</option>';
+    }).join('') + '</select><em>▾</em></div></label>';
+  }
+  function camVal(id, list, def) { var e = $(id), v = e ? e.value : String(mv(id, def)); if (list.indexOf(v) < 0) v = def; S.m[id] = v; return +v; }
+  // Frame-to-subject distance in metres, read from the slider when it moved.
+  function frameDist(src) {
+    var el = $('t_fd');
+    if (src === 't_fd' && el) S.m.t_fdm = +((el.getAttribute('data-u') === 'm' ? +el.value : +el.value * 0.3048).toFixed(3));
+    return +S.m.t_fdm > 0 ? +S.m.t_fdm : 1.8;
+  }
+  var THIRD = ['', ' ⅓', ' ⅔'];
+  function fmtStop(n) { var t = FK.thirds(n); return t.whole === null ? 'f/' + (n < 10 ? n.toFixed(1) : Math.round(n)) : 'f/' + t.whole + THIRD[t.third]; }
   function throwCard() {
     var fx = FK.fixture(S.m.t_f), u = S.m.t_u || 'ft', groups = [];
     FK.FILTERS.forEach(function (f) { if (groups.indexOf(f.g) < 0) groups.push(f.g); });
@@ -228,6 +249,13 @@
       '<label class="f"><span>Units</span><div class="inp"><select id="t_u"><option value="ft"' + (u === 'ft' ? ' selected' : '') + '>Feet</option><option value="m"' + (u === 'm' ? ' selected' : '') + '>Metres</option></select><em>▾</em></div></label></div>' +
       '<label class="f"><span>Fixture set to</span><div class="inp"><input id="t_k" type="number" inputmode="decimal" value="' + esc(mv('t_k', fx.def)) + '"><em>K</em></div><small id="t_kr"></small></label>' +
       '<div class="out" id="t_out"></div>' +
+      '<div class="cam"><h3 class="st">Camera</h3><div class="row">' +
+      camSel('t_iso', 'ISO / EI', CAM.iso, '800', function (v) { return v; }) +
+      camSel('t_nd', 'ND in camera', CAM.nd, '0', function (v) { return +v ? v + ' · ' + Math.round(v / 0.3) + (Math.round(v / 0.3) === 1 ? ' stop' : ' stops') : 'Clear'; }) +
+      '</div><div class="row">' +
+      camSel('t_sa', 'Shutter angle', CAM.sa, '180', function (v) { return v + '°'; }) +
+      camSel('t_fps', 'Frame rate', CAM.fps, '24', function (v) { return v + ' fps'; }) +
+      '</div></div>' +
       '<label class="f" style="margin-top:12px"><span>Add a gel, ND or diffusion</span><div class="inp"><select id="t_add"><option value="">Choose…</option>' +
       groups.map(function (g) {
         return '<optgroup label="' + g + '">' + FK.FILTERS.filter(function (f) { return f.g === g; }).map(function (f) {
@@ -320,24 +348,42 @@
     }
     $('t_kr').textContent = fixed ? 'Fixed ' + fmtK(fix.def) + ' K source. Type its measured colour if it reads different; output stays at its rating.' : 'Output changes with colour temperature, so set what the light is dialled to.';
     var d = gv('t_d'), dM = u === 'm' ? d : d * 0.3048, unit = u === 'm' ? 'm' : 'ft';
-    var tot = FK.stackTotals(stack);
+    var tot = FK.stackTotals(stack), fdM = frameDist(src);
+    var iso = camVal('t_iso', CAM.iso, '800'), nd = camVal('t_nd', CAM.nd, '0'), sa = camVal('t_sa', CAM.sa, '180'), fps = camVal('t_fps', CAM.fps, '24');
     if (!(d > 0)) { $('t_out').innerHTML = '<div class="lbl">Enter a distance</div>'; }
     else {
-      var r = FK.throwAt(fix, mi, dM, kSet), beam = r.beamM === null ? null : (u === 'm' ? r.beamM : r.beamM / 0.3048);
-      var lx = r.lux * tot.T, k = FK.applyShift(kSet, tot.ms), toU = function (m) { return u === 'm' ? +m.toFixed(1) + ' m' : Math.round(m / 0.3048) + ' ft'; };
-      var t = '<div class="lbl">' + (tot.items.length ? 'At the subject, through the stack' : 'At the subject') + '</div>' +
-        '<div class="big">' + fmtK(lx) + '<i>lux</i></div>' +
-        '<div class="note">' + fmtK(lx / FK.FC) + ' fc at ' + fmtK(kSet) + ' K' + (beam === null ? (fix.tube ? ' · soft source, no hard beam edge' : '') : ' · beam about ' + beam.toFixed(1) + ' ' + unit + ' across') +
-        (tot.items.length ? ' · bare head ' + fmtK(r.lux) + ' lux' : '') + '</div>';
+      var tf = FK.throughFrame(fix, mi, kSet, dM, fdM, stack), r = tf.bare, beam = r.beamM === null ? null : (u === 'm' ? r.beamM : r.beamM / 0.3048);
+      var lx = tf.lux, k = FK.applyShift(kSet, tot.ms), toU = function (m) { return u === 'm' ? +m.toFixed(1) + ' m' : Math.round(m / 0.3048) + ' ft'; };
+      var show = function (m) { return u === 'm' ? m.toFixed(1) + ' m' : (Math.round(m / 0.3048 * 2) / 2) + ' ft'; };
+      var fn = FK.fstop(lx, iso, sa, fps, nd), tSec = FK.shutterT(sa, fps), st = FK.thirds(fn), ndStops = Math.round(nd / 0.3);
+      var t = '<div class="pair"><div><div class="lbl">' + (!tot.items.length ? 'At the subject' : tf.s > 0 ? 'At the subject, through the 4×4' : 'At the subject, through the stack') + '</div>' +
+        '<div class="big">' + fmtK(lx) + '<i>lux</i></div></div>' +
+        '<div class="stop"><div class="lbl">Shoot at</div><div class="big">' + fmtStop(fn) + '</div></div></div>' +
+        '<div class="note">' + fmtK(lx / FK.FC) + ' fc at ' + fmtK(kSet) + ' K' + (beam === null ? (fix.tube ? ' · soft source, no hard beam edge' : '') : ' · bare beam about ' + beam.toFixed(1) + ' ' + unit + ' across') +
+        (tot.items.length ? ' · bare head ' + fmtK(r.lux) + ' lux' : '') + '</div>' +
+        '<div class="note">Exposure for this as your key: exact f/' + fn.toFixed(fn < 10 ? 1 : 0) + ' at ISO ' + iso + ', ' + (+sa) + '° at ' + fps + ' fps (1/' + Math.round(1 / tSec) + ' s)' +
+        (nd ? ', ND ' + nd + ' in camera (−' + ndStops + (ndStops === 1 ? ' stop' : ' stops') + ')' : ', no ND') + '.</div>';
+      if (st.stops < 0) t += '<div class="note bad">That’s wider than f/1. You need about ' + (-st.stops).toFixed(1) + ' more stops of light' + (nd ? ', or take out ND' : '') + ', for a key at f/1.</div>';
+      else if (fn > 22) {
+        var over = 2 * Math.log(fn / 22) / Math.LN2, add = Math.ceil(over - 1e-6);
+        t += '<div class="note bad">Past f/22, where most cine lenses stop. Add about ' + add + (add === 1 ? ' stop' : ' stops') + ' of ND (ND ' + (+((nd + add * 0.3).toFixed(1))) + ' in total), or take some light away.</div>';
+      }
       if (tot.items.length) {
-        t += '<div class="note">Light loss <b class="bad">' + sgn(-tot.stops, 2) + ' stops</b> (' + (tot.T * 100).toFixed(tot.T < 0.1 ? 1 : 0) + '% gets through). ' +
+        var lost = FK.stops(r.lux / lx), spread = lost - tot.stops;
+        t += '<div class="note">Light loss <b class="bad">' + sgn(-lost, 2) + ' stops</b>' + (tf.s > 0 ? ': ' + sgn(-tot.stops, 2) + ' from the stack, ' + sgn(-spread, 2) + ' from the 4×4 spreading it out' : ' (' + (tot.T * 100).toFixed(tot.T < 0.1 ? 1 : 0) + '% gets through)') + '. ' +
           (!tot.ms ? 'Colour stays at ' + fmtK(kSet) + ' K.' : 'Colour ' + (k ? sw(k) + fmtK(kSet) + ' K → <b>' + fmtK(k) + ' K</b>' : '<b class="bad">out of range</b>') + ' (' + sgn(tot.ms) + ' mired).') +
           (Math.abs(tot.cc) >= 0.01 ? ' Tint <span class="' + (tot.cc > 0 ? 'ok' : 'mag') + '">' + (+Math.abs(tot.cc).toFixed(2)) + ' CC ' + (tot.cc > 0 ? 'green' : 'magenta') + '</span>.' : '') + '</div>';
       }
-      if (kWarn) t += '<div class="note bad">' + kWarn + '</div>';
-      if (!fixed && r.kUsed !== kSet) t += '<div class="note">' + esc(fix.brand) + ' publishes this light’s output from ' + fmtK(r.kLo) + ' to ' + fmtK(r.kHi) + ' K, so this uses the ' + fmtK(r.kUsed) + ' K figures.</div>';
-      if (dM < r.near - 1e-6) t += '<div class="note">Closer than ' + esc(fix.brand) + '’s nearest published reading (' + toU(r.near) + '), so treat this as a rough guide.</div>';
-      else if (dM > r.far + 1e-6) t += '<div class="note">Past ' + esc(fix.brand) + '’s farthest published reading (' + toU(r.far) + '); worked out from there by inverse-square.</div>';
+      if (tf.s > 0) {
+        var bf = tf.beamAtFrame;
+        var sh = function (m) { return u === 'm' ? m.toFixed(1) + ' m' : m < 0.9144 ? Math.round(m / 0.0254) + ' in' : (Math.round(m / 0.3048 * 2) / 2) + ' ft'; };
+        t += '<div class="note">The 4×4 is ' + show(tf.fd) + ' from the subject and ' + sh(tf.gap) + ' from the light' +
+          (tf.gap < 0.45 ? ', right up against it, so the whole beam lands on the frame' : (bf === null ? '' : ', which the light hits at ' + fmtK(tf.onFrame) + ' lux') +
+            (bf === null ? '' : tf.part ? '. The beam is only ' + sh(bf) + ' across there, so it lights part of the frame' : bf > FK.FRAME_M * 1.05 ? '. The beam is ' + sh(bf) + ' across there, so some of it misses the frame' : '')) +
+          '. About ' + Math.round(tf.scat / lx * 100) + '% of the reading is the frame glowing; the rest comes straight through the diffusion.' +
+          (tf.capped ? ' The light already spreads this wide, so here the 4×4 costs no more than the stack’s rated loss.' : '') +
+          (tf.moved ? ' The frame can’t sit behind the light, so this puts it right in front of the lamp.' : '') + '</div>';
+      }
       $('t_out').innerHTML = t;
     }
     if (!tot.items.length) $('t_stack').innerHTML = '<div class="empty">No gels or diffusion on the light.</div>';
@@ -345,7 +391,7 @@
       var shift = function (f) {
         return f.ms ? '<span class="' + (f.ms > 0 ? 'warm' : 'cool') + '">' + sgn(f.ms) + '</span>' : f.cc ? '<span class="' + (f.cc > 0 ? 'ok' : 'mag') + '">' + (f.cc > 0 ? '+' : '−') + (+Math.abs(f.cc).toFixed(2)) + ' CC</span>' : '<span class="sub">—</span>';
       };
-      $('t_stack').innerHTML = '<table class="stack"><tr><th>On the light</th><th class="r">Light</th><th class="r">Stops</th><th class="r">Shift</th></tr>' +
+      $('t_stack').innerHTML = '<table class="stack"><tr><th>In the stack</th><th class="r">Light</th><th class="r">Stops</th><th class="r">Shift</th></tr>' +
         tot.items.map(function (f, j) {
           return '<tr><td><span class="nm"><button class="rm" data-rm="' + j + '" aria-label="Remove ' + esc(f.n) + '">×</button>' + esc(f.n) + '</span></td><td class="r">' + (f.approx ? '≈' : '') + f.t + '%</td><td class="r">' + sgn(-Math.log(100 / f.t) / Math.LN2, 2) + '</td><td class="r">' + shift(f) + '</td></tr>';
         }).join('') +
@@ -353,15 +399,14 @@
         (tot.ms ? '<span class="' + (tot.ms > 0 ? 'warm' : 'cool') + '">' + sgn(tot.ms) + '</span>' : '') + (tot.ms && tot.cc ? '<br>' : '') +
         (tot.cc ? '<span class="' + (tot.cc > 0 ? 'ok' : 'mag') + '">' + (tot.cc > 0 ? '+' : '−') + (+Math.abs(tot.cc).toFixed(2)) + ' CC</span>' : '') + (!tot.ms && !tot.cc ? '—' : '') + '</td></tr></table>' +
         '<div class="chips"><button class="chip" data-tclear="1">Clear the stack</button></div>' +
-        (tot.items.some(function (f) { return f.shield; }) ? '<p class="fine">Heat Shield goes nearest the lamp, with an air gap between it and the gels.</p>' : '') +
-        '<p class="fine">Light % is LEE’s rated transmission. Shift is in mired (orange warmer, blue cooler) or CC (green, magenta). Diffusion also spreads the beam, so a meter at the subject can read a little lower. CT Straw adds a yellow bias that Kelvin alone doesn’t show.</p>';
+        (tot.items.some(function (f) { return f.shield; }) ? '<p class="fine">Heat Shield goes on the lamp, with an air gap, not in the frame.</p>' : '') +
+        '<p class="fine">Light % is LEE’s rated transmission. Shift is in mired (orange warmer, blue cooler) or CC (green, magenta). Gels and ND only cut the light, wherever they sit. Diffusion in the 4×4 also spreads it, so the reading drops more the farther the frame is from the light. CT Straw adds a yellow bias that Kelvin alone doesn’t show.</p>';
     }
   }
   // Softness meter: hard (no diffusion) on the left, softest on the right. The diffusion is
   // treated as a 48 x 48 in frame; the slider sets how far that frame is from the subject.
   function softMeter(stack, src) {
-    var u = S.m.t_u === 'm' ? 'm' : 'ft', el = $('t_fd'), fdM = +S.m.t_fdm > 0 ? +S.m.t_fdm : 1.8;
-    if (src === 't_fd') { fdM = u === 'm' ? +el.value : +el.value * 0.3048; S.m.t_fdm = +fdM.toFixed(3); }
+    var u = S.m.t_u === 'm' ? 'm' : 'ft', el = $('t_fd'), fdM = frameDist();
     if (el.getAttribute('data-u') !== u) { // set up the slider for the current units (only when they change)
       el.min = u === 'm' ? 0.3 : 1; el.max = u === 'm' ? 9 : 30; el.step = u === 'm' ? 0.1 : 0.5;
       el.value = u === 'm' ? fdM.toFixed(1) : (Math.round(fdM / 0.3048 * 2) / 2);
@@ -384,7 +429,7 @@
         '<b>Frame:</b> from the subject, the 4×4 at ' + show(fdM) + ' looks ' + Math.round(r.ang) + '° wide' +
         (r.size >= 1 ? ', as big as a source gets here.' : ' (full size is about ' + FK.FULL_DEG + '°, roughly ' + show(FK.FRAME_M / 2 / Math.tan(FK.FULL_DEG * Math.PI / 360)) + ' away).') + '</p>' +
         (lightM > 0 && fdM > lightM + 1e-6 ? '<p class="fine bad">The frame is farther from the subject than the light is (' + show(lightM) + '). Move the frame closer or the light back.</p>' : '')) +
-      '<p class="fine">Diffusion is ranked from LEE’s own strength descriptions, and the softness is a comparison, not a measurement. The lux above still treats the stack as sitting on the light.</p>';
+      '<p class="fine">Diffusion is ranked from LEE’s own strength descriptions, and the softness is a comparison, not a measurement. Moving the frame changes the lux and stop above too.</p>';
   }
   function calcLight(src) {
     calcThrow(src);
@@ -666,7 +711,7 @@
   // Some iPhone pickers only send "change" for drop-downs; handling twice is harmless.
   document.addEventListener('change', function (e) {
     var id = e.target.id;
-    if (S.tab === 'light' && (id === 't_u' || id === 't_add')) calcLight(id);
+    if (S.tab === 'light' && /^t_(u|add|iso|nd|sa|fps)$/.test(id)) calcLight(id);
   });
   document.addEventListener('click', function (e) {
     var t = e.target, el;

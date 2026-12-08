@@ -2,9 +2,9 @@
 // Checks the network first, so a new version shows up the first time the app is
 // opened after an upload. With no signal (or a slow one) it uses the saved copy.
 // Bump VERSION if you add or rename files.
-var VERSION = 'fieldkit-duo-v11';
+var VERSION = 'fieldkit-duo-v12';
 var FILES = ['./', 'index.html', 'core.js', 'app.js', 'manifest.webmanifest',
-  'fonts/Archivo.woff', 'fonts/DMMono-Regular.woff', 'fonts/DMMono-Medium.woff',
+  'fonts/Archivo.woff', 'fonts/DMMono-Regular.woff', 'fonts/DMMono-Medium.woff', 'fonts/PlexCond-SemiBold.woff',
   'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', function (e) {

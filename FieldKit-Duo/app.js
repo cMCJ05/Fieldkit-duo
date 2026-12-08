@@ -681,12 +681,11 @@
   // the old two-pane split either side of the fold is switched off.
   var duo = false, resetR = false, lastTab = null, lastDuo = null;
   var MQ = window.matchMedia ? window.matchMedia('(min-width: 640px) and (min-height: 460px)') : null;
-  // Gel Book mark: three see-through gel swatches fanned out like a swatch book.
-  var MARK = '<svg viewBox="0 0 112 112" aria-hidden="true">' +
-    '<rect x="44" y="18" width="24" height="76" rx="6" fill="#ff9f43" opacity=".9" transform="rotate(-26 56 86)" style="mix-blend-mode:screen"/>' +
-    '<rect x="44" y="18" width="24" height="76" rx="6" fill="#4d8bff" opacity=".9" transform="rotate(26 56 86)" style="mix-blend-mode:screen"/>' +
-    '<rect x="44" y="14" width="24" height="80" rx="6" fill="#6fd98a" opacity=".85" style="mix-blend-mode:screen"/></svg>';
-  function head(sub) { return '<header><div class="brand">' + MARK + '<h1>field kit</h1></div><span class="sub">' + sub + '</span></header>'; }
+  // Logo (concept 3): a white light-meter dome on its base, with the orange button.
+  var MARK = '<svg viewBox="16 38 80 64" aria-hidden="true">' +
+    '<path d="M26 74A30 30 0 0 1 86 74Z" fill="#f4f4f1"/><path d="M56 44A30 30 0 0 1 86 74H56Z" fill="#d6d7d2"/>' +
+    '<rect x="20" y="74" width="72" height="12" rx="4" fill="#4a5058"/><circle cx="56" cy="95" r="5" fill="#ff7a1a"/></svg>';
+  function head(sub) { return '<header><div class="brand">' + MARK + '<h1>Field Kit</h1></div><span class="sub">' + sub + '</span></header>'; }
   function tabs() {
     return [['mired', 'Colour'], ['light', 'Light'], ['log', 'Log']].map(function (t) {
       return '<button data-tab="' + t[0] + '"' + (S.tab === t[0] ? ' class="on" aria-current="page"' : '') + '>' + ICON[t[0]] + '<span>' + t[1] + '</span></button>';

@@ -360,10 +360,21 @@
   // Softness 0-100 for the stack. Each diffusion's score follows LEE's own strength wording
   // (strong, strong to medium, medium, medium/weak, weak, light); colour gels, ND and the
   // heat shield are 0. Stacking: each layer softens what is left, 1 - (1 - a)(1 - b)...
-  FK.softness = function (ids) {
+  // Diffusion strength of the stack alone (0-100): how evenly it fills the frame.
+  FK.diffusion = function (ids) {
     var hard = 1;
     ids.forEach(function (id) { var f = FK.filter(id); if (f && f.soft) hard *= 1 - f.soft / 100; });
     return Math.round((1 - hard) * 100);
+  };
+  // Softness at the subject. The diffusion sits in a 48 x 48 in (1.22 m) frame; how soft it looks
+  // depends on how wide that frame appears from the subject. A frame filling about 60 degrees
+  // (a 4x4 roughly 1 m / 3.5 ft away) counts as full size; farther away it gets proportionally harder.
+  FK.FRAME_M = 48 * 0.0254;
+  FK.FULL_DEG = 60;
+  FK.softness = function (ids, frameM) {
+    var fill = FK.diffusion(ids), d = Math.max(frameM || 0, 0.05);
+    var ang = 2 * Math.atan(FK.FRAME_M / 2 / d) * 180 / Math.PI, size = Math.min(1, ang / FK.FULL_DEG);
+    return { v: Math.round(fill * size), fill: fill, ang: ang, size: size };
   };
   FK.filter = function (id) { for (var i = 0; i < FK.FILTERS.length; i++) if (FK.FILTERS[i].id === id) return FK.FILTERS[i]; return null; };
   // Combine a stack: transmissions multiply, mired and CC shifts add.

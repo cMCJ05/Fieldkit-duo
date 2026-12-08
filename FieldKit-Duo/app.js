@@ -234,7 +234,11 @@
           return '<option value="' + f.id + '">' + esc(f.n) + '</option>';
         }).join('') + '</optgroup>';
       }).join('') + '</select><em>▾</em></div></label>' +
-      '<div id="t_stack"></div><div class="soft" id="t_soft"></div></div>';
+      '<div id="t_stack"></div>' +
+      '<div class="soft" id="t_soft"><div class="sec"><h3 class="st">Softness</h3><b class="sv" id="t_sv"></b></div>' +
+      '<div id="t_meter"></div>' +
+      '<label class="fd"><span>Move the 4×4 frame: distance to subject</span><b id="t_fdv"></b><input type="range" id="t_fd" aria-describedby="t_fdv"></label>' +
+      '<div id="t_snotes"></div></div></div>';
   }
   function viewLight() {
     var h = throwCard(), left;
@@ -353,23 +357,38 @@
         '<p class="fine">Light % is LEE’s rated transmission. Shift is in mired (orange warmer, blue cooler) or CC (green, magenta). Diffusion also spreads the beam, so a meter at the subject can read a little lower. CT Straw adds a yellow bias that Kelvin alone doesn’t show.</p>';
     }
   }
-  // Softness meter: hard (no diffusion) on the left, softest on the right.
-  function softMeter(stack) {
-    var v = FK.softness(stack), diffs = FK.FILTERS.filter(function (f) { return f.soft; }), near = null;
-    diffs.forEach(function (f) { if (!near || Math.abs(f.soft - v) < Math.abs(near.soft - v)) near = f; });
+  // Softness meter: hard (no diffusion) on the left, softest on the right. The diffusion is
+  // treated as a 48 x 48 in frame; the slider sets how far that frame is from the subject.
+  function softMeter(stack, src) {
+    var u = S.m.t_u === 'm' ? 'm' : 'ft', el = $('t_fd'), fdM = +S.m.t_fdm > 0 ? +S.m.t_fdm : 1.8;
+    if (src === 't_fd') { fdM = u === 'm' ? +el.value : +el.value * 0.3048; S.m.t_fdm = +fdM.toFixed(3); }
+    if (el.getAttribute('data-u') !== u) { // set up the slider for the current units (only when they change)
+      el.min = u === 'm' ? 0.3 : 1; el.max = u === 'm' ? 9 : 30; el.step = u === 'm' ? 0.1 : 0.5;
+      el.value = u === 'm' ? fdM.toFixed(1) : (Math.round(fdM / 0.3048 * 2) / 2);
+      el.setAttribute('data-u', u);
+    }
+    var show = function (m) { return u === 'm' ? m.toFixed(1) + ' m' : (Math.round(m / 0.3048 * 2) / 2) + ' ft'; };
+    $('t_fdv').textContent = show(fdM);
+    var r = FK.softness(stack, fdM), v = r.v, diffs = FK.FILTERS.filter(function (f) { return f.soft; }), near = null;
+    diffs.forEach(function (f) { if (!near || Math.abs(f.soft - r.fill) < Math.abs(near.soft - r.fill)) near = f; });
     var word = v === 0 ? 'Hard' : v < 20 ? 'Barely softened' : v < 45 ? 'Lightly soft' : v < 70 ? 'Medium soft' : v < 85 ? 'Soft' : v < 95 ? 'Very soft' : 'Softest';
     var count = stack.filter(function (id) { var f = FK.filter(id); return f && f.soft; }).length;
-    return '<div class="sec"><h3 class="st">Softness</h3><b class="sv">' + word + '</b></div>' +
-      '<div class="track" role="meter" aria-label="Softness from the stack" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + v + '" aria-valuetext="' + word + '">' +
+    var lightM = (+S.m.t_d > 0) ? (u === 'm' ? +S.m.t_d : +S.m.t_d * 0.3048) : 0;
+    $('t_sv').textContent = word;
+    $('t_meter').innerHTML =
+      '<div class="track" role="meter" aria-label="Softness at the subject" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + v + '" aria-valuetext="' + word + '">' +
       '<div class="fill" style="width:' + v + '%"></div><div class="thumb" style="left:' + v + '%"></div></div>' +
-      '<div class="ends"><span>Hard · no diffusion</span><span>Softest</span></div>' +
-      '<p class="fine">' + (v === 0 ? 'Nothing on the light softens it; colour gels, ND and the Heat Shield don’t diffuse.' :
-        (count > 1 ? 'Stacked diffusion, about as soft as ' : 'About as soft as ') + esc(near.n) + (count > 1 ? ' on its own' : '') + '.') +
-      ' Ranked from LEE’s own strength descriptions, so it compares diffusions rather than measuring them. How soft the light looks also depends on the frame size and how close it is to the subject.</p>';
+      '<div class="ends"><span>Hard · no diffusion</span><span>Softest</span></div>';
+    $('t_snotes').innerHTML = (r.fill === 0 ? '<p class="fine">Nothing on the light diffuses it, so it stays hard at any distance. Colour gels, ND and the Heat Shield don’t diffuse.</p>' :
+        '<p class="fine"><b>' + (count > 1 ? 'Stacked diffusion' : 'Diffusion') + ':</b> about as dense as ' + esc(near.n) + (count > 1 ? ' on its own' : '') + '. ' +
+        '<b>Frame:</b> from the subject, the 4×4 at ' + show(fdM) + ' looks ' + Math.round(r.ang) + '° wide' +
+        (r.size >= 1 ? ', as big as a source gets here.' : ' (full size is about ' + FK.FULL_DEG + '°, roughly ' + show(FK.FRAME_M / 2 / Math.tan(FK.FULL_DEG * Math.PI / 360)) + ' away).') + '</p>' +
+        (lightM > 0 && fdM > lightM + 1e-6 ? '<p class="fine bad">The frame is farther from the subject than the light is (' + show(lightM) + '). Move the frame closer or the light back.</p>' : '')) +
+      '<p class="fine">Diffusion is ranked from LEE’s own strength descriptions, and the softness is a comparison, not a measurement. The lux above still treats the stack as sitting on the light.</p>';
   }
   function calcLight(src) {
     calcThrow(src);
-    if ($('t_soft')) $('t_soft').innerHTML = softMeter(Array.isArray(S.m.t_stack) ? S.m.t_stack : []);
+    if ($('t_soft')) softMeter(Array.isArray(S.m.t_stack) ? S.m.t_stack : [], src);
     if (!$('g_d1')) return;
     var d1 = gv('g_d1'), d2 = gv('g_d2'), lx = gv('g_lux');
     if (d1 > 0 && d2 > 0) {
